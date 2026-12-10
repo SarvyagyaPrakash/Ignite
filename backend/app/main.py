@@ -1,3 +1,32 @@
-from fastapi import FastAPI
+from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
 
-app = FastAPI()
+from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse
+
+from app.database import close_mongo_connection, connect_to_mongo, get_database_checker
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await connect_to_mongo(app)
+    try:
+        yield
+    finally:
+        await close_mongo_connection(app)
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.get("/api/health")
+async def health_check(
+    check_db: Callable[[], Awaitable[bool]] = Depends(get_database_checker),
+):
+    is_connected = await check_db()
+    if not is_connected:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "error", "database": "disconnected"},
+        )
+    return {"status": "ok", "database": "connected"}
