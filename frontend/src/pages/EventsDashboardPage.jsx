@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { listEvents, searchEvents } from "../api/client";
+import BookingDialog from "../components/BookingDialog";
 import EventTicketCard from "../components/EventTicketCard";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 const INITIAL_FILTERS = {
   name: "",
@@ -26,7 +28,9 @@ export default function EventsDashboardPage() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedEvent, setSelectedEvent] = useState(null);
   const { logout } = useAuth();
+  const { showToast } = useToast();
 
   const fetchEvents = useCallback(
     async (activeFilters) => {
@@ -312,11 +316,23 @@ export default function EventsDashboardPage() {
             <EventTicketCard
               key={event.id}
               event={event}
-              onBooked={() => fetchEvents(filters)}
+              onSelectBook={setSelectedEvent}
             />
           ))}
         </div>
       )}
+
+      <BookingDialog
+        event={selectedEvent}
+        onClose={() => setSelectedEvent(null)}
+        onSuccess={async (booking) => {
+          setSelectedEvent(null);
+          showToast(
+            `Booked ${booking.tickets} ticket(s) for ${booking.event_name}!`
+          );
+          await fetchEvents(filters);
+        }}
+      />
     </main>
   );
 }

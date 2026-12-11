@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { cancelBooking, listMyBookings } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 
 function formatDateTime(isoString) {
   if (!isoString) return "Event removed";
@@ -17,6 +18,7 @@ export default function MyBookingsPage() {
   const [confirmId, setConfirmId] = useState(null);
   const [cancellingId, setCancellingId] = useState(null);
   const { logout } = useAuth();
+  const { showToast } = useToast();
 
   const fetchBookings = useCallback(async () => {
     setLoading(true);
@@ -45,6 +47,7 @@ export default function MyBookingsPage() {
     try {
       await cancelBooking(bookingId);
       setConfirmId(null);
+      showToast("Booking cancelled and seats returned.");
       await fetchBookings();
     } catch (err) {
       setError(err.message || "Could not cancel booking");

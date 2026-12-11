@@ -1,5 +1,6 @@
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:8000"
+).replace(/\/+$/, "");
 
 const TOKEN_KEY = "auth_token";
 const USER_KEY = "auth_user";
@@ -49,11 +50,20 @@ async function apiRequest(path, { method = "GET", body, headers = {} } = {}) {
     requestHeaders["Authorization"] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
-    headers: requestHeaders,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers: requestHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    const err = new Error(
+      "Cannot reach the server right now. It may be waking up or offline — please wait a few seconds and try again."
+    );
+    err.status = 0;
+    throw err;
+  }
 
   if (response.status === 204) {
     return null;
