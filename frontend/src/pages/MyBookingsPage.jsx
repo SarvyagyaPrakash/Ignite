@@ -100,7 +100,7 @@ function BookingStubCard({
                   );
                   onChangeCancelCount(val);
                 }}
-                className="h-9 w-16 border border-pink bg-oxblood text-center text-sm font-bold text-pink focus-visible:outline-2 focus-visible:outline-pink"
+                className="no-spinner h-9 w-16 border border-pink bg-oxblood text-center text-sm font-bold text-pink focus-visible:outline-2 focus-visible:outline-pink"
               />
               <button
                 type="button"

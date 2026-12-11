@@ -255,7 +255,7 @@ export default function BookingDialog({ event, onClose, onSuccess }) {
                     disabled={bookingDisabled}
                     value={tickets}
                     onChange={(e) => setTickets(e.target.value)}
-                    className="h-11 w-24 border border-pink bg-oxblood text-center text-base font-bold text-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink disabled:opacity-40"
+                    className="no-spinner h-11 w-24 border border-pink bg-oxblood text-center text-base font-bold text-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink disabled:opacity-40"
                   />
                   <button
                     type="button"
