@@ -1,12 +1,48 @@
 @import "tailwindcss";
 
-/* Subtle ticket-stub perforation notches */
-.ticket-notch-top,
-.ticket-notch-bottom {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  border-radius: 9999px;
-  background-color: #f5f5f4; /* matches bg-stone-100 */
-  border: 1px solid #e7e5e4;
+@theme {
+  --color-oxblood: #70020F;
+  --color-pink: #FEDEE1;
+  --color-ghost: #8A0A18;
+  --color-ink: #0A0708;
+
+  --font-display: "Archivo", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-oxblood);
+    color: var(--color-pink);
+    font-family: var(--font-mono);
+    overflow-x: hidden;
+  }
+
+  * {
+    border-radius: 0;
+  }
+}
+
+.font-poster {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 125;
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 0.88;
+  letter-spacing: -0.02em;
+}
+
+.font-poster-sub {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 125;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 0.94;
+}
+
+.mono-label {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
 }

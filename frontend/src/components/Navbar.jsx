@@ -1,89 +1,182 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext";
 
 export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
 
   const handleLogout = () => {
+    setMenuOpen(false);
     logout();
     navigate("/login", { replace: true });
   };
 
+  const navLinkClass =
+    "mono-label text-xs text-pink hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink";
+
   return (
-    <header className="border-b border-stone-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-        <Link to="/events" className="flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-amber-600 font-mono text-sm font-bold text-white shadow-sm">
-            SP
-          </span>
-          <div>
-            <span className="text-lg font-bold tracking-tight text-stone-900">
-              StubPass
-            </span>
-            <span className="hidden text-xs text-stone-500 sm:block">
-              Live Event Tickets
-            </span>
-          </div>
+    <header className="border-b border-pink/40 bg-oxblood text-pink">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <Link
+          to={isAuthenticated ? "/events" : "/"}
+          onClick={() => setMenuOpen(false)}
+          className="flex items-center gap-3 font-poster text-xl tracking-tight text-pink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink sm:text-2xl"
+        >
+          <img
+            src="/ignite-logo.png"
+            alt=""
+            aria-hidden="true"
+            className="h-12 w-auto object-contain sm:h-16"
+          />
+          <span>IGNITE</span>
         </Link>
 
-        <nav className="flex items-center gap-3 sm:gap-5">
+        {/* Desktop navigation */}
+        <nav
+          aria-label="Primary navigation"
+          className="hidden items-center gap-6 md:flex"
+        >
           {isAuthenticated ? (
             <>
-              <Link
-                to="/events"
-                className="text-sm font-medium text-stone-700 hover:text-amber-700"
-              >
-                Events
+              <Link to="/events" className={navLinkClass}>
+                EVENTS
               </Link>
-              <Link
-                to="/bookings"
-                className="text-sm font-medium text-stone-700 hover:text-amber-700"
-              >
-                My Bookings
+              <Link to="/bookings" className={navLinkClass}>
+                MY BOOKINGS
               </Link>
               {user?.role === "admin" && (
-                <Link
-                  to="/admin"
-                  className="text-sm font-medium text-amber-700 hover:underline"
-                >
-                  Admin
+                <Link to="/admin" className={navLinkClass}>
+                  ADMIN
                 </Link>
               )}
-              <div className="flex items-center gap-2 rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700">
-                <span className="max-w-28 truncate">{user?.name}</span>
-                {user?.role === "admin" && (
-                  <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-amber-800">
-                    Admin
-                  </span>
-                )}
-              </div>
+              <span className="mono-label border-l border-pink/35 pl-4 text-xs text-pink/80">
+                {user?.name}
+              </span>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100"
+                className="mono-label border border-pink/50 px-3 py-1.5 text-xs text-pink hover:bg-pink hover:text-oxblood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink"
               >
-                Logout
+                LOG OUT
               </button>
+              <Link
+                to="/events"
+                className="mono-label border border-pink bg-ink px-4 py-1.5 text-xs font-semibold text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink"
+              >
+                BOOK TICKETS
+              </Link>
             </>
           ) : (
             <>
-              <Link
-                to="/login"
-                className="text-sm font-medium text-stone-700 hover:text-amber-700"
-              >
-                Login
+              <Link to="/login" className={navLinkClass}>
+                LOGIN
+              </Link>
+              <Link to="/register" className={navLinkClass}>
+                REGISTER
               </Link>
               <Link
-                to="/register"
-                className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-amber-700"
+                to="/login"
+                className="mono-label border border-pink bg-ink px-4 py-1.5 text-xs font-semibold text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink"
               >
-                Register
+                BOOK TICKETS
               </Link>
             </>
           )}
         </nav>
+
+        {/* Mobile menu toggle */}
+        <button
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-nav-menu"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          className="mono-label border border-pink/60 px-3 py-1.5 text-xs text-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink md:hidden"
+        >
+          {menuOpen ? "CLOSE" : "MENU"}
+        </button>
       </div>
+
+      {/* Collapsed mobile menu */}
+      {menuOpen && (
+        <nav
+          id="mobile-nav-menu"
+          aria-label="Mobile navigation"
+          className="flex flex-col border-t border-pink/35 bg-oxblood px-4 py-4 md:hidden"
+        >
+          {isAuthenticated ? (
+            <div className="flex flex-col gap-3">
+              <span className="mono-label border-b border-pink/25 pb-2 text-xs text-pink/80">
+                SIGNED IN: {user?.name} ({user?.role})
+              </span>
+              <Link
+                to="/events"
+                onClick={() => setMenuOpen(false)}
+                className="mono-label py-1 text-xs text-pink"
+              >
+                EVENTS
+              </Link>
+              <Link
+                to="/bookings"
+                onClick={() => setMenuOpen(false)}
+                className="mono-label py-1 text-xs text-pink"
+              >
+                MY BOOKINGS
+              </Link>
+              {user?.role === "admin" && (
+                <Link
+                  to="/admin"
+                  onClick={() => setMenuOpen(false)}
+                  className="mono-label py-1 text-xs text-pink"
+                >
+                  ADMIN
+                </Link>
+              )}
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="mono-label border border-pink/60 px-3 py-2 text-xs text-pink"
+                >
+                  LOG OUT
+                </button>
+                <Link
+                  to="/events"
+                  onClick={() => setMenuOpen(false)}
+                  className="mono-label border border-pink bg-ink px-4 py-2 text-xs font-semibold text-pink"
+                >
+                  BOOK TICKETS
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <Link
+                to="/login"
+                onClick={() => setMenuOpen(false)}
+                className="mono-label py-1 text-xs text-pink"
+              >
+                LOGIN
+              </Link>
+              <Link
+                to="/register"
+                onClick={() => setMenuOpen(false)}
+                className="mono-label py-1 text-xs text-pink"
+              >
+                REGISTER
+              </Link>
+              <Link
+                to="/login"
+                onClick={() => setMenuOpen(false)}
+                className="mono-label mt-1 inline-block border border-pink bg-ink px-4 py-2 text-center text-xs font-semibold text-pink"
+              >
+                BOOK TICKETS
+              </Link>
+            </div>
+          )}
+        </nav>
+      )}
     </header>
   );
 }

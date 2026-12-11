@@ -13,7 +13,7 @@ export function ToastProvider({ children }) {
     (message, type = "success") => {
       const id = crypto.randomUUID();
       setToasts((prev) => [...prev, { id, message, type }]);
-      setTimeout(() => dismissToast(id), 4000);
+      setTimeout(() => dismissToast(id), 4500);
     },
     [dismissToast]
   );
@@ -29,20 +29,22 @@ export function ToastProvider({ children }) {
           <div
             key={toast.id}
             role="status"
-            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg ${
+            className={`flex items-center justify-between gap-4 border px-4 py-3 text-xs uppercase tracking-wider ${
               toast.type === "error"
-                ? "border-rose-200 bg-rose-50 text-rose-800"
-                : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                ? "border-ink bg-pink text-oxblood"
+                : "border-pink bg-ink text-pink"
             }`}
           >
-            <span>{toast.message}</span>
+            <span>
+              {toast.type === "error" ? `ERROR: ${toast.message}` : `OK: ${toast.message}`}
+            </span>
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Dismiss notification"
-              className="rounded-md px-1.5 py-0.5 text-xs opacity-70 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-500"
+              className="border border-current px-2 py-0.5 text-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
             >
-              ✕
+              CLOSE
             </button>
           </div>
         ))}

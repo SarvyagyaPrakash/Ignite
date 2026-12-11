@@ -6,10 +6,16 @@ import {
   listEvents,
   updateEvent,
 } from "../api/client";
+import { PosterEmptyState, PosterErrorBanner } from "../components/PosterStates";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import {
+  formatPosterDate,
+  formatPrice,
+  toLocalDateTimeInput,
+} from "../utils/formatters";
 
-const EMPTY_CREATE_FORM = {
+const EMPTY_EVENT_FORM = {
   code: "",
   name: "",
   venue: "",
@@ -19,38 +25,62 @@ const EMPTY_CREATE_FORM = {
   seats_available: "",
 };
 
-function toLocalDateTimeInput(isoString) {
-  const d = new Date(isoString);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
+function SidePanel({ title, subtitle, onClose, busy, children }) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape" && !busy) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-ink/80"
+      onClick={() => !busy && onClose()}
+    >
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="admin-panel-title"
+        className="h-full w-full max-w-lg overflow-y-auto border-l border-oxblood bg-pink p-6 text-oxblood sm:p-8"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-oxblood/40 pb-4">
+          <div>
+            <p className="mono-label text-xs text-oxblood/75">{subtitle}</p>
+            <h2 id="admin-panel-title" className="font-poster-sub mt-1 text-2xl">
+              {title}
+            </h2>
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onClose}
+            aria-label="Close panel"
+            className="mono-label border border-oxblood px-3 py-1.5 text-xs text-oxblood hover:bg-oxblood hover:text-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oxblood"
+          >
+            CLOSE
+          </button>
+        </div>
+        <div className="mt-6">{children}</div>
+      </aside>
+    </div>
+  );
 }
 
 export default function AdminEventsPage() {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [panelError, setPanelError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const [createForm, setCreateForm] = useState(EMPTY_CREATE_FORM);
-  const [creating, setCreating] = useState(false);
-
-  const [editingId, setEditingId] = useState(null);
-  const [editForm, setEditForm] = useState({
-    code: "",
-    name: "",
-    venue: "",
-    category: "",
-    starts_at: "",
-    ticket_price: "",
-  });
-  const [savingEdit, setSavingEdit] = useState(false);
-
-  const [seatInputs, setSeatInputs] = useState({});
-  const [addingSeatsId, setAddingSeatsId] = useState(null);
-
+  // panelMode: null | { type: "create" } | { type: "edit", event } | { type: "seats", event }
+  const [panel, setPanel] = useState(null);
+  const [eventForm, setEventForm] = useState(EMPTY_EVENT_FORM);
+  const [seatsToAdd, setSeatsToAdd] = useState("10");
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
 
   const { logout } = useAuth();
   const { showToast } = useToast();
@@ -76,89 +106,92 @@ export default function AdminEventsPage() {
     fetchEvents();
   }, [fetchEvents]);
 
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    setError("");
-    setCreating(true);
-    try {
-      await createEvent({
-        code: createForm.code,
-        name: createForm.name,
-        venue: createForm.venue,
-        category: createForm.category,
-        starts_at: new Date(createForm.starts_at).toISOString(),
-        ticket_price: Number(createForm.ticket_price),
-        seats_available: Number(createForm.seats_available),
-      });
-      setCreateForm(EMPTY_CREATE_FORM);
-      showToast("Event created.");
-      await fetchEvents();
-    } catch (err) {
-      setError(err.message || "Could not create event");
-    } finally {
-      setCreating(false);
-    }
+  const openCreatePanel = () => {
+    setPanelError("");
+    setEventForm(EMPTY_EVENT_FORM);
+    setPanel({ type: "create" });
   };
 
-  const startEditing = (event) => {
-    setError("");
-    setEditingId(event.id);
-    setEditForm({
+  const openEditPanel = (event) => {
+    setPanelError("");
+    setEventForm({
       code: event.code,
       name: event.name,
       venue: event.venue,
       category: event.category,
       starts_at: toLocalDateTimeInput(event.starts_at),
       ticket_price: String(event.ticket_price),
+      seats_available: "",
     });
+    setPanel({ type: "edit", event });
   };
 
-  const handleSaveEdit = async (e) => {
+  const openSeatsPanel = (event) => {
+    setPanelError("");
+    setSeatsToAdd("10");
+    setPanel({ type: "seats", event });
+  };
+
+  const handleSaveEvent = async (e) => {
     e.preventDefault();
-    setError("");
-    setSavingEdit(true);
+    setPanelError("");
+    setBusy(true);
     try {
-      await updateEvent(editingId, {
-        code: editForm.code,
-        name: editForm.name,
-        venue: editForm.venue,
-        category: editForm.category,
-        starts_at: new Date(editForm.starts_at).toISOString(),
-        ticket_price: Number(editForm.ticket_price),
-      });
-      setEditingId(null);
-      showToast("Event updated.");
+      if (panel.type === "create") {
+        await createEvent({
+          code: eventForm.code,
+          name: eventForm.name,
+          venue: eventForm.venue,
+          category: eventForm.category,
+          starts_at: new Date(eventForm.starts_at).toISOString(),
+          ticket_price: Number(eventForm.ticket_price),
+          seats_available: Number(eventForm.seats_available),
+        });
+        showToast("Event created.");
+      } else if (panel.type === "edit") {
+        await updateEvent(panel.event.id, {
+          code: eventForm.code,
+          name: eventForm.name,
+          venue: eventForm.venue,
+          category: eventForm.category,
+          starts_at: new Date(eventForm.starts_at).toISOString(),
+          ticket_price: Number(eventForm.ticket_price),
+        });
+        showToast("Event updated.");
+      }
+      setPanel(null);
       await fetchEvents();
     } catch (err) {
-      setError(err.message || "Could not update event");
+      setPanelError(err.message || "Request failed");
     } finally {
-      setSavingEdit(false);
+      setBusy(false);
     }
   };
 
-  const handleAddSeats = async (eventId) => {
-    const seats = Number(seatInputs[eventId]);
-    if (!Number.isInteger(seats) || seats < 1) {
-      setError("Seats to add must be a whole number >= 1.");
+  const handleAddSeatsSubmit = async (e) => {
+    e.preventDefault();
+    const parsed = Number(seatsToAdd);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      setPanelError("Seats to add must be a whole number of at least 1.");
       return;
     }
-    setError("");
-    setAddingSeatsId(eventId);
+    setPanelError("");
+    setBusy(true);
     try {
-      await addEventSeats(eventId, seats);
-      setSeatInputs((prev) => ({ ...prev, [eventId]: "" }));
-      showToast(`Added ${seats} seat(s).`);
+      await addEventSeats(panel.event.id, parsed);
+      showToast(`Added ${parsed} seat(s).`);
+      setPanel(null);
       await fetchEvents();
     } catch (err) {
-      setError(err.message || "Could not add seats");
+      setPanelError(err.message || "Could not add seats");
     } finally {
-      setAddingSeatsId(null);
+      setBusy(false);
     }
   };
 
   const handleDelete = async (eventId) => {
     setError("");
-    setDeletingId(eventId);
+    setBusy(true);
     try {
       await deleteEvent(eventId);
       setConfirmDeleteId(null);
@@ -167,476 +200,380 @@ export default function AdminEventsPage() {
     } catch (err) {
       setError(err.message || "Could not delete event");
     } finally {
-      setDeletingId(null);
+      setBusy(false);
     }
   };
 
+  const inputClass =
+    "mt-1.5 w-full border-0 border-b border-oxblood/60 bg-transparent py-2 text-sm text-oxblood placeholder:text-oxblood/45 focus:border-oxblood focus:outline-none focus-visible:outline-2 focus-visible:outline-oxblood";
+
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <div className="mb-6">
-        <p className="font-mono text-xs font-semibold uppercase tracking-widest text-amber-600">
-          Admin Console
-        </p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-stone-900">
-          Manage Events
-        </h1>
-      </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
-        >
-          {error}
+    <main className="min-h-[calc(100vh-57px)] bg-pink px-4 py-10 text-oxblood sm:px-6 sm:py-12">
+      <div className="mx-auto max-w-7xl">
+        {/* Ledger Header */}
+        <div className="flex flex-col justify-between gap-4 border-b-2 border-oxblood pb-6 sm:flex-row sm:items-end">
+          <div>
+            <p className="mono-label text-xs text-oxblood/80">
+              ADMIN LEDGER // UPCOMING EVENTS
+            </p>
+            <h1 className="font-poster mt-2 text-[clamp(2.4rem,6vw,4.5rem)] text-oxblood">
+              EVENT LEDGER
+            </h1>
+          </div>
+          <button
+            type="button"
+            onClick={openCreatePanel}
+            className="mono-label shrink-0 border border-oxblood bg-ink px-5 py-3 text-xs font-semibold text-pink hover:bg-oxblood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oxblood"
+          >
+            + ADD EVENT -&gt;
+          </button>
         </div>
-      )}
 
-      {/* Create Event Form */}
-      <section className="mb-8 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <h2 className="text-lg font-bold text-stone-900">Add New Event</h2>
-        <form
-          onSubmit={handleCreate}
-          className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <div>
-            <label
-              htmlFor="create-code"
-              className="block text-xs font-semibold uppercase tracking-wide text-stone-500"
-            >
-              Event Code
-            </label>
-            <input
-              id="create-code"
-              type="text"
-              required
-              placeholder="e.g. ROCK-2027"
-              value={createForm.code}
-              onChange={(e) =>
-                setCreateForm((p) => ({ ...p, code: e.target.value }))
-              }
-              className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus-visible:border-amber-600 focus-visible:ring-2 focus-visible:ring-amber-600/20"
-            />
+        {error && (
+          <div className="mt-6">
+            <PosterErrorBanner message={error} onRetry={fetchEvents} inverted />
           </div>
-
-          <div>
-            <label
-              htmlFor="create-name"
-              className="block text-xs font-semibold uppercase tracking-wide text-stone-500"
-            >
-              Event Name
-            </label>
-            <input
-              id="create-name"
-              type="text"
-              required
-              placeholder="Event Name"
-              value={createForm.name}
-              onChange={(e) =>
-                setCreateForm((p) => ({ ...p, name: e.target.value }))
-              }
-              className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus-visible:border-amber-600 focus-visible:ring-2 focus-visible:ring-amber-600/20"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="create-venue"
-              className="block text-xs font-semibold uppercase tracking-wide text-stone-500"
-            >
-              Venue
-            </label>
-            <input
-              id="create-venue"
-              type="text"
-              required
-              placeholder="Venue"
-              value={createForm.venue}
-              onChange={(e) =>
-                setCreateForm((p) => ({ ...p, venue: e.target.value }))
-              }
-              className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus-visible:border-amber-600 focus-visible:ring-2 focus-visible:ring-amber-600/20"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="create-category"
-              className="block text-xs font-semibold uppercase tracking-wide text-stone-500"
-            >
-              Category
-            </label>
-            <input
-              id="create-category"
-              type="text"
-              required
-              placeholder="e.g. music, tech"
-              value={createForm.category}
-              onChange={(e) =>
-                setCreateForm((p) => ({ ...p, category: e.target.value }))
-              }
-              className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus-visible:border-amber-600 focus-visible:ring-2 focus-visible:ring-amber-600/20"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="create-starts-at"
-              className="block text-xs font-semibold uppercase tracking-wide text-stone-500"
-            >
-              Start Date & Time
-            </label>
-            <input
-              id="create-starts-at"
-              type="datetime-local"
-              required
-              value={createForm.starts_at}
-              onChange={(e) =>
-                setCreateForm((p) => ({ ...p, starts_at: e.target.value }))
-              }
-              className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus-visible:border-amber-600 focus-visible:ring-2 focus-visible:ring-amber-600/20"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="create-price"
-              className="block text-xs font-semibold uppercase tracking-wide text-stone-500"
-            >
-              Ticket Price (₹)
-            </label>
-            <input
-              id="create-price"
-              type="number"
-              required
-              min="0"
-              step="0.01"
-              placeholder="499.00"
-              value={createForm.ticket_price}
-              onChange={(e) =>
-                setCreateForm((p) => ({ ...p, ticket_price: e.target.value }))
-              }
-              className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus-visible:border-amber-600 focus-visible:ring-2 focus-visible:ring-amber-600/20"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="create-seats"
-              className="block text-xs font-semibold uppercase tracking-wide text-stone-500"
-            >
-              Initial Seats
-            </label>
-            <input
-              id="create-seats"
-              type="number"
-              required
-              min="0"
-              step="1"
-              placeholder="100"
-              value={createForm.seats_available}
-              onChange={(e) =>
-                setCreateForm((p) => ({
-                  ...p,
-                  seats_available: e.target.value,
-                }))
-              }
-              className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus-visible:border-amber-600 focus-visible:ring-2 focus-visible:ring-amber-600/20"
-            />
-          </div>
-
-          <div className="flex items-end">
-            <button
-              type="submit"
-              disabled={creating}
-              className="w-full rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 focus-visible:ring-offset-2 disabled:opacity-60"
-            >
-              {creating ? "Creating..." : "Create Event"}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      {/* Existing Events Management */}
-      <section className="space-y-4">
-        <h2 className="text-lg font-bold text-stone-900">Upcoming Events</h2>
+        )}
 
         {loading && (
-          <div className="space-y-3" aria-busy="true">
-            {[1, 2].map((n) => (
+          <div aria-busy="true" className="mt-8 space-y-3">
+            {[1, 2, 3].map((n) => (
               <div
                 key={n}
-                className="h-28 animate-pulse rounded-2xl border border-stone-200 bg-white"
-              />
+                className="border border-oxblood/40 p-5 text-xs uppercase tracking-wider"
+              >
+                LOADING LEDGER ROW...
+              </div>
             ))}
           </div>
         )}
 
-        {!loading && events.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
-            No upcoming events found. Create one above to get started.
+        {!loading && !error && events.length === 0 && (
+          <div className="mt-8">
+            <PosterEmptyState
+              inverted
+              title="NO EVENTS IN LEDGER"
+              detail="CREATE YOUR FIRST UPCOMING EVENT TO PUBLISH IT."
+              actionLabel="+ ADD EVENT ->"
+              onAction={openCreatePanel}
+            />
           </div>
         )}
 
-        {!loading &&
-          events.map((event) => {
-            const isEditing = editingId === event.id;
-            const isConfirmingDelete = confirmDeleteId === event.id;
+        {!loading && events.length > 0 && (
+          <div className="mt-6 divide-y divide-oxblood/35 border-b border-oxblood/40">
+            {events.map((event) => {
+              const { dateLabel, timeLabel } = formatPosterDate(event.starts_at);
+              const isConfirming = confirmDeleteId === event.id;
 
-            return (
-              <article
-                key={event.id}
-                className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm"
-              >
-                <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-                  <div>
+              return (
+                <article key={event.id} className="py-5">
+                  <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                    <div>
+                      <p className="mono-label text-xs text-oxblood/75">
+                        #{event.code} // {event.category} // {dateLabel} {timeLabel}
+                      </p>
+                      <h2 className="font-poster-sub mt-1.5 text-2xl text-oxblood">
+                        {event.name}
+                      </h2>
+                      <p className="mt-1 text-xs uppercase tracking-wider text-oxblood/85">
+                        {event.venue} — {formatPrice(event.ticket_price)} —{" "}
+                        <strong>{event.seats_available} SEATS</strong>
+                      </p>
+                    </div>
+
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold uppercase text-amber-800">
-                        {event.category}
-                      </span>
-                      <span className="font-mono text-xs text-stone-400">
-                        #{event.code}
-                      </span>
-                    </div>
-                    <h3 className="mt-1.5 text-lg font-bold text-stone-900">
-                      {event.name}
-                    </h3>
-                    <p className="text-sm text-stone-600">
-                      {event.venue} •{" "}
-                      {new Date(event.starts_at).toLocaleString()} • ₹
-                      {Number(event.ticket_price).toFixed(2)} •{" "}
-                      <span className="font-semibold text-stone-800">
-                        {event.seats_available} seats
-                      </span>
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <label
-                        htmlFor={`add-seats-${event.id}`}
-                        className="sr-only"
-                      >
-                        Seats to add for {event.name}
-                      </label>
-                      <input
-                        id={`add-seats-${event.id}`}
-                        type="number"
-                        min={1}
-                        step={1}
-                        placeholder="+Seats"
-                        value={seatInputs[event.id] || ""}
-                        onChange={(e) =>
-                          setSeatInputs((p) => ({
-                            ...p,
-                            [event.id]: e.target.value,
-                          }))
-                        }
-                        className="w-24 rounded-lg border border-stone-300 px-2.5 py-1.5 text-sm outline-none focus-visible:border-amber-600 focus-visible:ring-2 focus-visible:ring-amber-600/20"
-                      />
                       <button
                         type="button"
-                        disabled={addingSeatsId === event.id}
-                        onClick={() => handleAddSeats(event.id)}
-                        className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
+                        onClick={() => openSeatsPanel(event)}
+                        className="mono-label border border-oxblood px-3 py-2 text-xs text-oxblood hover:bg-oxblood hover:text-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oxblood"
                       >
-                        {addingSeatsId === event.id ? "Adding..." : "Add Seats"}
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        isEditing ? setEditingId(null) : startEditing(event)
-                      }
-                      className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
-                    >
-                      {isEditing ? "Close Edit" : "Edit"}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteId(event.id)}
-                      className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-
-                {isEditing && (
-                  <form
-                    onSubmit={handleSaveEdit}
-                    className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4 sm:grid-cols-2 lg:grid-cols-3"
-                  >
-                    <div>
-                      <label
-                        htmlFor={`edit-code-${event.id}`}
-                        className="block text-xs font-semibold text-stone-600"
-                      >
-                        Code
-                      </label>
-                      <input
-                        id={`edit-code-${event.id}`}
-                        type="text"
-                        required
-                        value={editForm.code}
-                        onChange={(e) =>
-                          setEditForm((p) => ({ ...p, code: e.target.value }))
-                        }
-                        className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor={`edit-name-${event.id}`}
-                        className="block text-xs font-semibold text-stone-600"
-                      >
-                        Name
-                      </label>
-                      <input
-                        id={`edit-name-${event.id}`}
-                        type="text"
-                        required
-                        value={editForm.name}
-                        onChange={(e) =>
-                          setEditForm((p) => ({ ...p, name: e.target.value }))
-                        }
-                        className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor={`edit-venue-${event.id}`}
-                        className="block text-xs font-semibold text-stone-600"
-                      >
-                        Venue
-                      </label>
-                      <input
-                        id={`edit-venue-${event.id}`}
-                        type="text"
-                        required
-                        value={editForm.venue}
-                        onChange={(e) =>
-                          setEditForm((p) => ({ ...p, venue: e.target.value }))
-                        }
-                        className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor={`edit-category-${event.id}`}
-                        className="block text-xs font-semibold text-stone-600"
-                      >
-                        Category
-                      </label>
-                      <input
-                        id={`edit-category-${event.id}`}
-                        type="text"
-                        required
-                        value={editForm.category}
-                        onChange={(e) =>
-                          setEditForm((p) => ({
-                            ...p,
-                            category: e.target.value,
-                          }))
-                        }
-                        className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor={`edit-starts-${event.id}`}
-                        className="block text-xs font-semibold text-stone-600"
-                      >
-                        Start Date & Time
-                      </label>
-                      <input
-                        id={`edit-starts-${event.id}`}
-                        type="datetime-local"
-                        required
-                        value={editForm.starts_at}
-                        onChange={(e) =>
-                          setEditForm((p) => ({
-                            ...p,
-                            starts_at: e.target.value,
-                          }))
-                        }
-                        className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor={`edit-price-${event.id}`}
-                        className="block text-xs font-semibold text-stone-600"
-                      >
-                        Price (₹)
-                      </label>
-                      <input
-                        id={`edit-price-${event.id}`}
-                        type="number"
-                        required
-                        min="0"
-                        step="0.01"
-                        value={editForm.ticket_price}
-                        onChange={(e) =>
-                          setEditForm((p) => ({
-                            ...p,
-                            ticket_price: e.target.value,
-                          }))
-                        }
-                        className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"
-                      />
-                    </div>
-                    <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
-                      <button
-                        type="submit"
-                        disabled={savingEdit}
-                        className="rounded-lg bg-amber-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 disabled:opacity-60"
-                      >
-                        {savingEdit ? "Saving..." : "Save Changes"}
+                        + SEATS
                       </button>
                       <button
                         type="button"
-                        onClick={() => setEditingId(null)}
-                        className="rounded-lg border border-stone-300 bg-white px-4 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-500"
+                        onClick={() => openEditPanel(event)}
+                        className="mono-label border border-oxblood px-3 py-2 text-xs text-oxblood hover:bg-oxblood hover:text-pink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oxblood"
                       >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                )}
-
-                {isConfirmingDelete && (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
-                    <p className="text-sm font-medium text-rose-800">
-                      Permanently delete &ldquo;{event.name}&rdquo;?
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={deletingId === event.id}
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100"
-                      >
-                        Cancel
+                        EDIT
                       </button>
                       <button
                         type="button"
-                        disabled={deletingId === event.id}
-                        onClick={() => handleDelete(event.id)}
-                        className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+                        onClick={() => setConfirmDeleteId(event.id)}
+                        className="mono-label border border-oxblood bg-oxblood px-3 py-2 text-xs text-pink hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oxblood"
                       >
-                        {deletingId === event.id
-                          ? "Deleting..."
-                          : "Confirm Delete"}
+                        DELETE
                       </button>
                     </div>
                   </div>
-                )}
-              </article>
-            );
-          })}
-      </section>
+
+                  {isConfirming && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-oxblood bg-oxblood px-4 py-3 text-pink">
+                      <p className="mono-label text-xs">
+                        PERMANENTLY DELETE &ldquo;{event.name}&rdquo;?
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="mono-label border border-pink/60 px-3 py-1.5 text-xs text-pink hover:bg-pink hover:text-ink"
+                        >
+                          KEEP
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleDelete(event.id)}
+                          className="mono-label border border-pink bg-ink px-3 py-1.5 text-xs font-semibold text-pink hover:bg-pink hover:text-ink"
+                        >
+                          {busy ? "DELETING..." : "CONFIRM DELETE ->"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Add / Edit Side Panel */}
+      {(panel?.type === "create" || panel?.type === "edit") && (
+        <SidePanel
+          title={panel.type === "create" ? "ADD EVENT" : "EDIT EVENT"}
+          subtitle={
+            panel.type === "create"
+              ? "NEW RECORD"
+              : `EDITING #${panel.event.code} (SEATS UNCHANGED)`
+          }
+          busy={busy}
+          onClose={() => setPanel(null)}
+        >
+          {panelError && (
+            <div className="mb-5">
+              <PosterErrorBanner message={panelError} inverted />
+            </div>
+          )}
+
+          <form onSubmit={handleSaveEvent} className="space-y-5">
+            <div>
+              <label htmlFor="admin-code" className="mono-label block text-xs">
+                EVENT CODE
+              </label>
+              <input
+                id="admin-code"
+                type="text"
+                required
+                value={eventForm.code}
+                onChange={(e) =>
+                  setEventForm((p) => ({ ...p, code: e.target.value }))
+                }
+                placeholder="ROCK-2027"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="admin-name" className="mono-label block text-xs">
+                EVENT NAME
+              </label>
+              <input
+                id="admin-name"
+                type="text"
+                required
+                value={eventForm.name}
+                onChange={(e) =>
+                  setEventForm((p) => ({ ...p, name: e.target.value }))
+                }
+                placeholder="MIDNIGHT JAZZ"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="admin-venue" className="mono-label block text-xs">
+                VENUE
+              </label>
+              <input
+                id="admin-venue"
+                type="text"
+                required
+                value={eventForm.venue}
+                onChange={(e) =>
+                  setEventForm((p) => ({ ...p, venue: e.target.value }))
+                }
+                placeholder="MAIN ARENA"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-category"
+                className="mono-label block text-xs"
+              >
+                CATEGORY
+              </label>
+              <input
+                id="admin-category"
+                type="text"
+                required
+                value={eventForm.category}
+                onChange={(e) =>
+                  setEventForm((p) => ({ ...p, category: e.target.value }))
+                }
+                placeholder="MUSIC"
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="admin-starts-at"
+                className="mono-label block text-xs"
+              >
+                START DATE &amp; TIME
+              </label>
+              <input
+                id="admin-starts-at"
+                type="datetime-local"
+                required
+                value={eventForm.starts_at}
+                onChange={(e) =>
+                  setEventForm((p) => ({ ...p, starts_at: e.target.value }))
+                }
+                className={inputClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="admin-price" className="mono-label block text-xs">
+                TICKET PRICE (INR)
+              </label>
+              <input
+                id="admin-price"
+                type="number"
+                required
+                min="0"
+                step="0.01"
+                value={eventForm.ticket_price}
+                onChange={(e) =>
+                  setEventForm((p) => ({ ...p, ticket_price: e.target.value }))
+                }
+                placeholder="499.00"
+                className={inputClass}
+              />
+            </div>
+
+            {panel.type === "create" && (
+              <div>
+                <label
+                  htmlFor="admin-seats"
+                  className="mono-label block text-xs"
+                >
+                  INITIAL SEATS AVAILABLE
+                </label>
+                <input
+                  id="admin-seats"
+                  type="number"
+                  required
+                  min="0"
+                  step="1"
+                  value={eventForm.seats_available}
+                  onChange={(e) =>
+                    setEventForm((p) => ({
+                      ...p,
+                      seats_available: e.target.value,
+                    }))
+                  }
+                  placeholder="100"
+                  className={inputClass}
+                />
+              </div>
+            )}
+
+            <div className="flex gap-3 pt-2">
+              <button
+                type="submit"
+                disabled={busy}
+                className="mono-label flex-1 border border-oxblood bg-ink px-4 py-3 text-xs font-semibold text-pink hover:bg-oxblood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oxblood disabled:opacity-50"
+              >
+                {busy
+                  ? "SAVING..."
+                  : panel.type === "create"
+                  ? "CREATE EVENT ->"
+                  : "SAVE CHANGES ->"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPanel(null)}
+                className="mono-label border border-oxblood px-4 py-3 text-xs text-oxblood hover:bg-oxblood hover:text-pink"
+              >
+                CANCEL
+              </button>
+            </div>
+          </form>
+        </SidePanel>
+      )}
+
+      {/* Add Seats Side Panel */}
+      {panel?.type === "seats" && (
+        <SidePanel
+          title="ADD SEATS"
+          subtitle={`${panel.event.name} (${panel.event.seats_available} CURRENT)`}
+          busy={busy}
+          onClose={() => setPanel(null)}
+        >
+          {panelError && (
+            <div className="mb-5">
+              <PosterErrorBanner message={panelError} inverted />
+            </div>
+          )}
+
+          <form onSubmit={handleAddSeatsSubmit} className="space-y-6">
+            <div>
+              <label
+                htmlFor="admin-add-seats"
+                className="mono-label block text-xs"
+              >
+                SEATS TO ADD (1 TO 1,000,000)
+              </label>
+              <input
+                id="admin-add-seats"
+                type="number"
+                required
+                min={1}
+                max={1000000}
+                step={1}
+                value={seatsToAdd}
+                onChange={(e) => setSeatsToAdd(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="submit"
+                disabled={busy}
+                className="mono-label flex-1 border border-oxblood bg-ink px-4 py-3 text-xs font-semibold text-pink hover:bg-oxblood focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-oxblood disabled:opacity-50"
+              >
+                {busy ? "ADDING..." : "ADD SEATS ->"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPanel(null)}
+                className="mono-label border border-oxblood px-4 py-3 text-xs text-oxblood hover:bg-oxblood hover:text-pink"
+              >
+                CANCEL
+              </button>
+            </div>
+          </form>
+        </SidePanel>
+      )}
     </main>
   );
 }
