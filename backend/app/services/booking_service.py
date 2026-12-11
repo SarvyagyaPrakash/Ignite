@@ -13,6 +13,14 @@ class EventNotFoundError(Exception):
     """Raised when the target event does not exist."""
 
 
+class BookingNotFoundError(Exception):
+    """Raised when the target booking does not exist."""
+
+
+class BookingForbiddenError(Exception):
+    """Raised when a user attempts to act on another user's booking."""
+
+
 class BookingConflictError(Exception):
     """Raised when booking cannot proceed due to seats, past event, or idempotency mismatch."""
 
@@ -120,3 +128,59 @@ class BookingService:
                 raise BookingConflictError("Duplicate idempotency key") from exc
             _validate_idempotent_match(existing, event_id, tickets)
             return _format_booking(existing)
+
+    async def list_my_bookings(self, user_id: str) -> list[dict]:
+        bookings = await self._booking_repo.find_by_user(user_id)
+        events = await self._event_repo.find_by_ids(
+            [b["event_id"] for b in bookings]
+        )
+        events_by_id = {str(e["_id"]): e for e in events}
+        now = datetime.now(timezone.utc)
+
+        results = []
+        for booking in bookings:
+            event = events_by_id.get(booking["event_id"])
+            can_cancel = (
+                booking["status"] == "confirmed"
+                and event is not None
+                and _to_utc(event["starts_at"]) > now
+            )
+            formatted = _format_booking(booking)
+            formatted["venue"] = event["venue"] if event is not None else None
+            formatted["starts_at"] = event["starts_at"] if event is not None else None
+            formatted["can_cancel"] = can_cancel
+            results.append(formatted)
+        return results
+
+    async def cancel_booking(self, *, user_id: str, booking_id: str) -> dict:
+        async def _txn(session):
+            now = datetime.now(timezone.utc)
+            booking = await self._booking_repo.find_by_id(booking_id, session=session)
+            if booking is None:
+                raise BookingNotFoundError("Booking not found")
+            if booking["user_id"] != user_id:
+                raise BookingForbiddenError("Not allowed to cancel this booking")
+            if booking["status"] != "confirmed":
+                raise BookingConflictError("Booking is already cancelled")
+
+            event = await self._event_repo.find_by_id(
+                booking["event_id"], session=session
+            )
+            if event is None or _to_utc(event["starts_at"]) <= now:
+                raise BookingConflictError(
+                    "Cannot cancel a booking after the event has started"
+                )
+
+            cancelled = await self._booking_repo.cancel_if_confirmed(
+                booking_id, session=session
+            )
+            if cancelled is None:
+                raise BookingConflictError("Booking is already cancelled")
+
+            await self._event_repo.add_seats(
+                booking["event_id"], booking["tickets"], session=session
+            )
+            return _format_booking(cancelled)
+
+        async with self._mongo_client.start_session() as session:
+            return await session.with_transaction(_txn)

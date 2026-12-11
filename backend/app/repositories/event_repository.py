@@ -27,6 +27,38 @@ class EventRepository:
             {"_id": ObjectId(event_id)}, session=session
         )
 
+    async def find_by_ids(self, event_ids: list[str]) -> list[dict]:
+        object_ids = [ObjectId(eid) for eid in event_ids if ObjectId.is_valid(eid)]
+        if not object_ids:
+            return []
+        cursor = self._collection.find({"_id": {"$in": object_ids}})
+        return await cursor.to_list(length=None)
+
+    async def add_seats(
+        self,
+        event_id: str,
+        seats: int,
+        session: AsyncClientSession | None = None,
+    ) -> dict | None:
+        if not ObjectId.is_valid(event_id):
+            return None
+        return await self._collection.find_one_and_update(
+            {"_id": ObjectId(event_id)},
+            {"$inc": {"seats_available": seats}},
+            return_document=ReturnDocument.AFTER,
+            session=session,
+        )
+
+    async def delete_by_id(
+        self, event_id: str, session: AsyncClientSession | None = None
+    ) -> bool:
+        if not ObjectId.is_valid(event_id):
+            return False
+        result = await self._collection.delete_one(
+            {"_id": ObjectId(event_id)}, session=session
+        )
+        return result.deleted_count > 0
+
     async def decrement_seats_if_available(
         self,
         event_id: str,

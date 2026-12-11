@@ -16,3 +16,9 @@ class BookingResponse(BaseModel):
     total_price: float
     booking_time: datetime
     status: str
+
+
+class MyBookingResponse(BookingResponse):
+    venue: str | None = None
+    starts_at: datetime | None = None
+    can_cancel: bool

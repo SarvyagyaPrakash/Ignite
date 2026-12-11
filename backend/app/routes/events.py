@@ -1,25 +1,33 @@
 from datetime import datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 
 from app.repositories.booking_repository import BookingRepository
 from app.repositories.event_repository import DuplicateEventCodeError, EventRepository
 from app.schemas.booking import BookTicketsRequest, BookingResponse
-from app.schemas.event import CreateEventRequest, EventResponse
+from app.schemas.event import AddSeatsRequest, CreateEventRequest, EventResponse
 from app.security import require_admin, require_user
 from app.services.booking_service import (
     BookingConflictError,
     BookingService,
-    EventNotFoundError,
+    EventNotFoundError as BookingEventNotFoundError,
 )
-from app.services.event_service import EventService
+from app.services.event_service import (
+    EventHasConfirmedBookingsError,
+    EventNotFoundError,
+    EventService,
+)
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
 
 def get_event_service(request: Request) -> EventService:
-    return EventService(EventRepository(request.app.state.db))
+    return EventService(
+        event_repository=EventRepository(request.app.state.db),
+        booking_repository=BookingRepository(request.app.state.db),
+        mongo_client=request.app.state.mongo_client,
+    )
 
 
 def get_booking_service(request: Request) -> BookingService:
@@ -82,6 +90,43 @@ async def create_event(
         ) from exc
 
 
+@router.post("/{event_id}/add-seats", response_model=EventResponse)
+async def add_seats(
+    event_id: str,
+    payload: AddSeatsRequest,
+    _: dict = Depends(require_admin),
+    event_service: EventService = Depends(get_event_service),
+):
+    try:
+        return await event_service.add_seats(event_id, payload.seats)
+    except EventNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+
+
+@router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_event(
+    event_id: str,
+    _: dict = Depends(require_admin),
+    event_service: EventService = Depends(get_event_service),
+):
+    try:
+        await event_service.delete_event(event_id)
+    except EventNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except EventHasConfirmedBookingsError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.post(
     "/{event_id}/book",
     response_model=BookingResponse,
@@ -101,7 +146,7 @@ async def book_event(
             tickets=payload.tickets,
             idempotency_key=idempotency_key,
         )
-    except EventNotFoundError as exc:
+    except BookingEventNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),

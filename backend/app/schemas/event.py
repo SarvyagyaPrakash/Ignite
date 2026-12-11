@@ -63,3 +63,7 @@ class EventResponse(BaseModel):
     starts_at: datetime
     ticket_price: float
     seats_available: int
+
+
+class AddSeatsRequest(BaseModel):
+    seats: StrictInt = Field(ge=1, le=1_000_000)

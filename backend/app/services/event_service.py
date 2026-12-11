@@ -2,8 +2,19 @@ import re
 from datetime import datetime, timezone
 from decimal import Decimal
 
+from pymongo import AsyncMongoClient
+
+from app.repositories.booking_repository import BookingRepository
 from app.repositories.event_repository import DuplicateEventCodeError, EventRepository
 from app.schemas.event import CreateEventRequest
+
+
+class EventNotFoundError(Exception):
+    """Raised when the target event does not exist."""
+
+
+class EventHasConfirmedBookingsError(Exception):
+    """Raised when attempting to delete an event that has confirmed bookings."""
 
 
 def _format_event(doc: dict) -> dict:
@@ -26,8 +37,15 @@ def _to_utc(dt: datetime) -> datetime:
 
 
 class EventService:
-    def __init__(self, event_repository: EventRepository) -> None:
+    def __init__(
+        self,
+        event_repository: EventRepository,
+        booking_repository: BookingRepository | None = None,
+        mongo_client: AsyncMongoClient | None = None,
+    ) -> None:
         self._event_repo = event_repository
+        self._booking_repo = booking_repository
+        self._mongo_client = mongo_client
 
     async def create_event(self, payload: CreateEventRequest) -> dict:
         existing = await self._event_repo.find_by_code(payload.code)
@@ -97,3 +115,27 @@ class EventService:
 
         docs = await self._event_repo.search_upcoming(query)
         return [_format_event(doc) for doc in docs]
+
+    async def add_seats(self, event_id: str, seats: int) -> dict:
+        updated = await self._event_repo.add_seats(event_id, seats)
+        if updated is None:
+            raise EventNotFoundError("Event not found")
+        return _format_event(updated)
+
+    async def delete_event(self, event_id: str) -> None:
+        assert self._mongo_client is not None and self._booking_repo is not None
+
+        async def _txn(session):
+            event = await self._event_repo.find_by_id(event_id, session=session)
+            if event is None:
+                raise EventNotFoundError("Event not found")
+            if await self._booking_repo.has_confirmed_for_event(
+                event_id, session=session
+            ):
+                raise EventHasConfirmedBookingsError(
+                    "Cannot delete event with confirmed bookings"
+                )
+            await self._event_repo.delete_by_id(event_id, session=session)
+
+        async with self._mongo_client.start_session() as session:
+            await session.with_transaction(_txn)
