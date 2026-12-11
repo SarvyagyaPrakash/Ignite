@@ -1,0 +1,109 @@
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+const TOKEN_KEY = "auth_token";
+const USER_KEY = "auth_user";
+
+export function getStoredToken() {
+  return sessionStorage.getItem(TOKEN_KEY);
+}
+
+export function getStoredUser() {
+  const raw = sessionStorage.getItem(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function saveAuthSession(token, user) {
+  sessionStorage.setItem(TOKEN_KEY, token);
+  sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+export function clearAuthSession() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(USER_KEY);
+}
+
+function extractErrorMessage(data, fallback) {
+  if (!data) return fallback;
+  if (typeof data.detail === "string") return data.detail;
+  if (Array.isArray(data.detail) && data.detail.length > 0) {
+    return data.detail
+      .map((item) => item.msg || "Invalid input")
+      .join("; ");
+  }
+  return fallback;
+}
+
+async function apiRequest(path, { method = "GET", body, headers = {} } = {}) {
+  const token = getStoredToken();
+  const requestHeaders = { ...headers };
+  if (body !== undefined) {
+    requestHeaders["Content-Type"] = "application/json";
+  }
+  if (token) {
+    requestHeaders["Authorization"] = `Bearer ${token}`;
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers: requestHeaders,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok) {
+    const message = extractErrorMessage(
+      data,
+      `Request failed (${response.status})`
+    );
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
+  }
+
+  return data;
+}
+
+export function registerUser({ name, email, password }) {
+  return apiRequest("/api/auth/register", {
+    method: "POST",
+    body: { name, email, password },
+  });
+}
+
+export function loginUser({ email, password }) {
+  return apiRequest("/api/auth/login", {
+    method: "POST",
+    body: { email, password },
+  });
+}
+
+export function listEvents() {
+  return apiRequest("/api/events");
+}
+
+export function searchEvents(params = {}) {
+  const query = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && String(value).trim() !== "") {
+      query.set(key, String(value).trim());
+    }
+  });
+  const qs = query.toString();
+  return apiRequest(qs ? `/api/events/search?${qs}` : "/api/events/search");
+}
