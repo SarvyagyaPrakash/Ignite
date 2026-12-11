@@ -21,6 +21,8 @@ async def connect_to_mongo(app: FastAPI) -> None:
     app.state.mongo_client = client
     app.state.db = client[database_name]
     await app.state.db["users"].create_index("email", unique=True)
+    await app.state.db["events"].create_index("code", unique=True)
+    await app.state.db["events"].create_index("starts_at")
 
 
 async def close_mongo_connection(app: FastAPI) -> None:
