@@ -20,7 +20,7 @@ function renderMyBookings() {
 }
 
 describe("MyBookingsPage", () => {
-  it("splits bookings into upcoming and past/cancelled, and confirms cancel in-page", async () => {
+  it("lets multi-ticket bookings choose seats or all, and cancels single-ticket bookings right away", async () => {
     const user = userEvent.setup();
     vi.spyOn(apiClient, "listMyBookings").mockResolvedValue([
       {
@@ -30,8 +30,8 @@ describe("MyBookingsPage", () => {
         event_name: "Upcoming Jazz",
         venue: "Blue Note",
         starts_at: "2028-06-15T18:30:00Z",
-        tickets: 2,
-        total_price: 500,
+        tickets: 5,
+        total_price: 1250,
         booking_time: "2026-12-11T12:00:00Z",
         status: "confirmed",
         can_cancel: true,
@@ -40,38 +40,43 @@ describe("MyBookingsPage", () => {
         id: "b2",
         user_id: "u1",
         event_id: "e2",
-        event_name: "Old Cancelled Show",
+        event_name: "Solo Concert",
         venue: "Town Hall",
         starts_at: "2028-07-01T18:30:00Z",
         tickets: 1,
         total_price: 200,
         booking_time: "2026-12-10T12:00:00Z",
-        status: "cancelled",
-        can_cancel: false,
+        status: "confirmed",
+        can_cancel: true,
       },
     ]);
     const cancelSpy = vi
       .spyOn(apiClient, "cancelBooking")
-      .mockResolvedValueOnce({ id: "b1", status: "cancelled" });
+      .mockResolvedValue({ id: "b1", status: "confirmed" });
 
     renderMyBookings();
 
     expect(await screen.findByText("Upcoming Jazz")).toBeInTheDocument();
-    expect(screen.getByText("UPCOMING (1)")).toBeInTheDocument();
-    expect(screen.getByText("PAST OR CANCELLED (1)")).toBeInTheDocument();
-
-    // Only one Cancel button (for Upcoming Jazz)
     const cancelButtons = screen.getAllByRole("button", { name: /^cancel ->$/i });
-    expect(cancelButtons).toHaveLength(1);
+    expect(cancelButtons).toHaveLength(2);
 
+    // Multi-ticket booking opens seat selector
     await user.click(cancelButtons[0]);
     expect(
-      screen.getByText(/confirm cancellation and return 2 seat/i)
+      screen.getByText(/select seats to cancel \(1 to 5\)/i)
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /confirm cancel ->/i }));
+    // Increase from 1 to 2 seats and confirm
+    await user.click(screen.getByRole("button", { name: /increase seats to cancel/i }));
+    await user.click(screen.getByRole("button", { name: /confirm cancel \(2\) ->/i }));
     await waitFor(() => {
-      expect(cancelSpy).toHaveBeenCalledWith("b1");
+      expect(cancelSpy).toHaveBeenCalledWith("b1", 2);
+    });
+
+    // Single-ticket booking cancels right away without seat selector
+    await user.click(cancelButtons[1]);
+    await waitFor(() => {
+      expect(cancelSpy).toHaveBeenCalledWith("b2", 1);
     });
   });
 });

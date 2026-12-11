@@ -199,3 +199,60 @@ def test_cancel_unknown_booking_returns_404(client):
         client.post("/api/bookings/not-an-id/cancel", headers=alice_headers).status_code
         == 404
     )
+
+
+def test_partial_cancel_returns_chosen_seats_and_keeps_remaining_confirmed(client):
+    admin_headers = _create_admin_headers(client)
+    alice_headers = _register_and_login(
+        client, "Alice", "alice@example.com", "strongpassword123"
+    )
+    event = _create_event(
+        client, admin_headers, code="PART-1", ticket_price=400.0, seats_available=10
+    )
+
+    book = client.post(
+        f"/api/events/{event['id']}/book", json={"tickets": 5}, headers=alice_headers
+    )
+    assert book.status_code == 201
+    booking_id = book.json()["id"]
+
+    # Cancelling more than booked returns 409
+    too_many = client.post(
+        f"/api/bookings/{booking_id}/cancel",
+        json={"tickets": 6},
+        headers=alice_headers,
+    )
+    assert too_many.status_code == 409
+
+    # Cancel 2 out of 5 seats -> 3 remain confirmed, 2 seats returned to event (5 -> 7)
+    partial = client.post(
+        f"/api/bookings/{booking_id}/cancel",
+        json={"tickets": 2},
+        headers=alice_headers,
+    )
+    assert partial.status_code == 200
+    assert partial.json()["tickets"] == 3
+    assert partial.json()["total_price"] == 1200.0
+    assert partial.json()["status"] == "confirmed"
+
+    listed = client.get("/api/events", headers=alice_headers).json()
+    assert listed[0]["seats_available"] == 7
+
+    # My Bookings shows both the remaining 3 confirmed and the 2 cancelled tickets
+    me_after_partial = client.get("/api/bookings/me", headers=alice_headers).json()
+    assert {(b["tickets"], b["status"]) for b in me_after_partial} == {
+        (3, "confirmed"),
+        (2, "cancelled"),
+    }
+
+    # Cancel remaining 3 seats -> status becomes cancelled, all 10 seats restored
+    rest = client.post(
+        f"/api/bookings/{booking_id}/cancel",
+        json={"tickets": 3},
+        headers=alice_headers,
+    )
+    assert rest.status_code == 200
+    assert rest.json()["status"] == "cancelled"
+
+    listed_after = client.get("/api/events", headers=alice_headers).json()
+    assert listed_after[0]["seats_available"] == 10

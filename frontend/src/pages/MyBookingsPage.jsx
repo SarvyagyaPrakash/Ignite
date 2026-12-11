@@ -14,12 +14,15 @@ function BookingStubCard({
   booking,
   isConfirming,
   isCancelling,
+  cancelCount,
+  onChangeCancelCount,
   onRequestCancel,
   onKeep,
   onConfirmCancel,
 }) {
   const bookedAt = formatPosterDate(booking.booking_time);
   const eventAt = formatPosterDate(booking.starts_at);
+  const unitPrice = booking.tickets > 0 ? booking.total_price / booking.tickets : 0;
 
   return (
     <article className="border border-pink/45 bg-ink text-pink">
@@ -56,35 +59,89 @@ function BookingStubCard({
         {booking.can_cancel && !isConfirming && (
           <button
             type="button"
-            onClick={() => onRequestCancel(booking.id)}
-            className="mono-label border border-pink bg-oxblood px-4 py-2 text-xs font-semibold text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink"
+            disabled={isCancelling}
+            onClick={() => onRequestCancel(booking)}
+            className="mono-label border border-pink bg-oxblood px-4 py-2 text-xs font-semibold text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink disabled:opacity-50"
           >
-            CANCEL -&gt;
+            {isCancelling ? "CANCELLING..." : "CANCEL ->"}
           </button>
         )}
       </div>
 
       {isConfirming && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-pink bg-oxblood px-5 py-4">
-          <p className="mono-label text-xs text-pink">
-            CONFIRM CANCELLATION AND RETURN {booking.tickets} SEAT(S)?
-          </p>
+        <div className="flex flex-col gap-4 border-t border-pink bg-oxblood px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="mono-label text-xs text-pink">
+              SELECT SEATS TO CANCEL (1 TO {booking.tickets}) — REFUND{" "}
+              {formatPrice(unitPrice * cancelCount)}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isCancelling || cancelCount <= 1}
+                onClick={() => onChangeCancelCount(Math.max(1, cancelCount - 1))}
+                aria-label="Decrease seats to cancel"
+                className="mono-label h-9 w-9 border border-pink bg-ink text-sm font-bold text-pink hover:bg-pink hover:text-ink disabled:opacity-40"
+              >
+                -
+              </button>
+              <input
+                aria-label="Seats to cancel"
+                type="number"
+                min={1}
+                max={booking.tickets}
+                step={1}
+                disabled={isCancelling}
+                value={cancelCount}
+                onChange={(e) => {
+                  const val = Math.max(
+                    1,
+                    Math.min(booking.tickets, Number(e.target.value) || 1)
+                  );
+                  onChangeCancelCount(val);
+                }}
+                className="h-9 w-16 border border-pink bg-oxblood text-center text-sm font-bold text-pink focus-visible:outline-2 focus-visible:outline-pink"
+              />
+              <button
+                type="button"
+                disabled={isCancelling || cancelCount >= booking.tickets}
+                onClick={() =>
+                  onChangeCancelCount(Math.min(booking.tickets, cancelCount + 1))
+                }
+                aria-label="Increase seats to cancel"
+                className="mono-label h-9 w-9 border border-pink bg-ink text-sm font-bold text-pink hover:bg-pink hover:text-ink disabled:opacity-40"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                disabled={isCancelling}
+                onClick={() => onChangeCancelCount(booking.tickets)}
+                className="mono-label h-9 border border-pink/70 px-3 text-xs text-pink hover:bg-pink hover:text-ink"
+              >
+                ALL ({booking.tickets})
+              </button>
+            </div>
+          </div>
+
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={isCancelling}
               onClick={onKeep}
-              className="mono-label border border-pink/60 px-3 py-1.5 text-xs text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink"
+              className="mono-label border border-pink/60 px-3 py-2 text-xs text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink"
             >
               KEEP
             </button>
             <button
               type="button"
               disabled={isCancelling}
-              onClick={() => onConfirmCancel(booking.id)}
-              className="mono-label border border-pink bg-ink px-4 py-1.5 text-xs font-semibold text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink disabled:opacity-50"
+              onClick={() => onConfirmCancel(booking.id, cancelCount)}
+              className="mono-label border border-pink bg-ink px-4 py-2 text-xs font-semibold text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink disabled:opacity-50"
             >
-              {isCancelling ? "CANCELLING..." : "CONFIRM CANCEL ->"}
+              {isCancelling
+                ? "CANCELLING..."
+                : `CONFIRM CANCEL (${cancelCount}) ->`}
             </button>
           </div>
         </div>
@@ -98,6 +155,7 @@ export default function MyBookingsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [confirmId, setConfirmId] = useState(null);
+  const [cancelCount, setCancelCount] = useState(1);
   const [cancellingId, setCancellingId] = useState(null);
 
   const { logout } = useAuth();
@@ -125,19 +183,33 @@ export default function MyBookingsPage() {
     fetchBookings();
   }, [fetchBookings]);
 
-  const handleConfirmCancel = async (bookingId) => {
+  const handleConfirmCancel = async (bookingId, ticketsToCancel) => {
     setError("");
     setCancellingId(bookingId);
     try {
-      await cancelBooking(bookingId);
+      await cancelBooking(bookingId, ticketsToCancel);
       setConfirmId(null);
-      showToast("Booking cancelled and seats returned.");
+      showToast(
+        ticketsToCancel === 1
+          ? "1 seat cancelled and returned."
+          : `${ticketsToCancel} seats cancelled and returned.`
+      );
       await fetchBookings();
     } catch (err) {
       setError(err.message || "Could not cancel booking");
     } finally {
       setCancellingId(null);
     }
+  };
+
+  const handleRequestCancel = (booking) => {
+    if (booking.tickets <= 1) {
+      // Single-seat booking cancels right away
+      handleConfirmCancel(booking.id, 1);
+      return;
+    }
+    setCancelCount(1);
+    setConfirmId(booking.id);
   };
 
   const { upcomingBookings, pastOrCancelled } = useMemo(() => {
@@ -208,7 +280,9 @@ export default function MyBookingsPage() {
                     booking={booking}
                     isConfirming={confirmId === booking.id}
                     isCancelling={cancellingId === booking.id}
-                    onRequestCancel={setConfirmId}
+                    cancelCount={cancelCount}
+                    onChangeCancelCount={setCancelCount}
+                    onRequestCancel={handleRequestCancel}
                     onKeep={() => setConfirmId(null)}
                     onConfirmCancel={handleConfirmCancel}
                   />
@@ -233,7 +307,9 @@ export default function MyBookingsPage() {
                     booking={booking}
                     isConfirming={confirmId === booking.id}
                     isCancelling={cancellingId === booking.id}
-                    onRequestCancel={setConfirmId}
+                    cancelCount={cancelCount}
+                    onChangeCancelCount={setCancelCount}
+                    onRequestCancel={handleRequestCancel}
                     onKeep={() => setConfirmId(null)}
                     onConfirmCancel={handleConfirmCancel}
                   />

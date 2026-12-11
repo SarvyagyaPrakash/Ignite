@@ -7,6 +7,10 @@ class BookTicketsRequest(BaseModel):
     tickets: StrictInt = Field(ge=1, le=1_000_000)
 
 
+class CancelBookingRequest(BaseModel):
+    tickets: StrictInt = Field(ge=1, le=1_000_000)
+
+
 class BookingResponse(BaseModel):
     id: str
     user_id: str

@@ -67,3 +67,26 @@ class BookingRepository:
             return_document=ReturnDocument.AFTER,
             session=session,
         )
+
+    async def reduce_tickets_if_confirmed(
+        self,
+        booking_id: str,
+        cancel_tickets: int,
+        new_total_price_paise: int,
+        session: AsyncClientSession | None = None,
+    ) -> dict | None:
+        if not ObjectId.is_valid(booking_id):
+            return None
+        return await self._collection.find_one_and_update(
+            {
+                "_id": ObjectId(booking_id),
+                "status": "confirmed",
+                "tickets": {"$gt": cancel_tickets},
+            },
+            {
+                "$inc": {"tickets": -cancel_tickets},
+                "$set": {"total_price_paise": new_total_price_paise},
+            },
+            return_document=ReturnDocument.AFTER,
+            session=session,
+        )

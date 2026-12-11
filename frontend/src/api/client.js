@@ -131,9 +131,10 @@ export function listMyBookings() {
   return apiRequest("/api/bookings/me");
 }
 
-export function cancelBooking(bookingId) {
+export function cancelBooking(bookingId, tickets) {
   return apiRequest(`/api/bookings/${bookingId}/cancel`, {
     method: "POST",
+    body: tickets !== undefined ? { tickets } : undefined,
   });
 }
 

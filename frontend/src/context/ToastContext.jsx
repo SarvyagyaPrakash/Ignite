@@ -36,7 +36,7 @@ export function ToastProvider({ children }) {
             }`}
           >
             <span>
-              {toast.type === "error" ? `ERROR: ${toast.message}` : `OK: ${toast.message}`}
+              {toast.type === "error" ? `ERROR: ${toast.message}` : toast.message}
             </span>
             <button
               type="button"

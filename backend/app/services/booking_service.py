@@ -152,7 +152,9 @@ class BookingService:
             results.append(formatted)
         return results
 
-    async def cancel_booking(self, *, user_id: str, booking_id: str) -> dict:
+    async def cancel_booking(
+        self, *, user_id: str, booking_id: str, tickets: int | None = None
+    ) -> dict:
         async def _txn(session):
             now = datetime.now(timezone.utc)
             booking = await self._booking_repo.find_by_id(booking_id, session=session)
@@ -171,16 +173,45 @@ class BookingService:
                     "Cannot cancel a booking after the event has started"
                 )
 
-            cancelled = await self._booking_repo.cancel_if_confirmed(
-                booking_id, session=session
-            )
-            if cancelled is None:
+            booked_tickets = booking["tickets"]
+            cancel_count = booked_tickets if tickets is None else tickets
+            if cancel_count > booked_tickets:
+                raise BookingConflictError(
+                    f"Cannot cancel {cancel_count} ticket(s); only {booked_tickets} booked"
+                )
+
+            if cancel_count == booked_tickets:
+                updated_booking = await self._booking_repo.cancel_if_confirmed(
+                    booking_id, session=session
+                )
+            else:
+                remaining = booked_tickets - cancel_count
+                unit_price_paise = booking["total_price_paise"] // booked_tickets
+                new_total_paise = unit_price_paise * remaining
+                updated_booking = await self._booking_repo.reduce_tickets_if_confirmed(
+                    booking_id, cancel_count, new_total_paise, session=session
+                )
+                if updated_booking is not None:
+                    await self._booking_repo.create_booking(
+                        {
+                            "user_id": booking["user_id"],
+                            "event_id": booking["event_id"],
+                            "event_name": booking["event_name"],
+                            "tickets": cancel_count,
+                            "total_price_paise": unit_price_paise * cancel_count,
+                            "booking_time": now,
+                            "status": "cancelled",
+                        },
+                        session=session,
+                    )
+
+            if updated_booking is None:
                 raise BookingConflictError("Booking is already cancelled")
 
             await self._event_repo.add_seats(
-                booking["event_id"], booking["tickets"], session=session
+                booking["event_id"], cancel_count, session=session
             )
-            return _format_booking(cancelled)
+            return _format_booking(updated_booking)
 
         async with self._mongo_client.start_session() as session:
             return await session.with_transaction(_txn)
