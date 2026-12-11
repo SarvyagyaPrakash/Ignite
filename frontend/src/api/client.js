@@ -107,3 +107,50 @@ export function searchEvents(params = {}) {
   const qs = query.toString();
   return apiRequest(qs ? `/api/events/search?${qs}` : "/api/events/search");
 }
+
+export function bookEvent(eventId, tickets, idempotencyKey) {
+  const headers = idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {};
+  return apiRequest(`/api/events/${eventId}/book`, {
+    method: "POST",
+    body: { tickets },
+    headers,
+  });
+}
+
+export function listMyBookings() {
+  return apiRequest("/api/bookings/me");
+}
+
+export function cancelBooking(bookingId) {
+  return apiRequest(`/api/bookings/${bookingId}/cancel`, {
+    method: "POST",
+  });
+}
+
+export function createEvent(payload) {
+  return apiRequest("/api/events", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export function updateEvent(eventId, payload) {
+  const { seats_available: _ignored, ...safePayload } = payload;
+  return apiRequest(`/api/events/${eventId}`, {
+    method: "PUT",
+    body: safePayload,
+  });
+}
+
+export function deleteEvent(eventId) {
+  return apiRequest(`/api/events/${eventId}`, {
+    method: "DELETE",
+  });
+}
+
+export function addEventSeats(eventId, seats) {
+  return apiRequest(`/api/events/${eventId}/add-seats`, {
+    method: "POST",
+    body: { seats },
+  });
+}

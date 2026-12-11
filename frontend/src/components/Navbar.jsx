@@ -36,6 +36,20 @@ export default function Navbar() {
               >
                 Events
               </Link>
+              <Link
+                to="/bookings"
+                className="text-sm font-medium text-stone-700 hover:text-amber-700"
+              >
+                My Bookings
+              </Link>
+              {user?.role === "admin" && (
+                <Link
+                  to="/admin"
+                  className="text-sm font-medium text-amber-700 hover:underline"
+                >
+                  Admin
+                </Link>
+              )}
               <div className="flex items-center gap-2 rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-700">
                 <span className="max-w-28 truncate">{user?.name}</span>
                 {user?.role === "admin" && (

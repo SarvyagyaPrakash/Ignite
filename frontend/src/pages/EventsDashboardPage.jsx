@@ -309,7 +309,11 @@ export default function EventsDashboardPage() {
       {!loading && !error && events.length > 0 && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {events.map((event) => (
-            <EventTicketCard key={event.id} event={event} />
+            <EventTicketCard
+              key={event.id}
+              event={event}
+              onBooked={() => fetchEvents(filters)}
+            />
           ))}
         </div>
       )}

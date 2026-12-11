@@ -6,7 +6,7 @@ from pymongo import AsyncMongoClient
 
 from app.repositories.booking_repository import BookingRepository
 from app.repositories.event_repository import DuplicateEventCodeError, EventRepository
-from app.schemas.event import CreateEventRequest
+from app.schemas.event import CreateEventRequest, UpdateEventRequest
 
 
 class EventNotFoundError(Exception):
@@ -118,6 +118,30 @@ class EventService:
 
     async def add_seats(self, event_id: str, seats: int) -> dict:
         updated = await self._event_repo.add_seats(event_id, seats)
+        if updated is None:
+            raise EventNotFoundError("Event not found")
+        return _format_event(updated)
+
+    async def update_event(self, event_id: str, payload: UpdateEventRequest) -> dict:
+        existing = await self._event_repo.find_by_id(event_id)
+        if existing is None:
+            raise EventNotFoundError("Event not found")
+
+        code_owner = await self._event_repo.find_by_code(payload.code)
+        if code_owner is not None and str(code_owner["_id"]) != event_id:
+            raise DuplicateEventCodeError(
+                f"Event with code '{payload.code}' already exists"
+            )
+
+        update_data = {
+            "code": payload.code,
+            "name": payload.name,
+            "venue": payload.venue,
+            "category": payload.category,
+            "starts_at": payload.starts_at,
+            "price_paise": int((payload.ticket_price * 100).to_integral_value()),
+        }
+        updated = await self._event_repo.update_by_id(event_id, update_data)
         if updated is None:
             raise EventNotFoundError("Event not found")
         return _format_event(updated)

@@ -59,6 +59,20 @@ class EventRepository:
         )
         return result.deleted_count > 0
 
+    async def update_by_id(self, event_id: str, update_data: dict) -> dict | None:
+        if not ObjectId.is_valid(event_id):
+            return None
+        try:
+            return await self._collection.find_one_and_update(
+                {"_id": ObjectId(event_id)},
+                {"$set": update_data},
+                return_document=ReturnDocument.AFTER,
+            )
+        except DuplicateKeyError as exc:
+            raise DuplicateEventCodeError(
+                f"Event with code '{update_data['code']}' already exists"
+            ) from exc
+
     async def decrement_seats_if_available(
         self,
         event_id: str,

@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, R
 from app.repositories.booking_repository import BookingRepository
 from app.repositories.event_repository import DuplicateEventCodeError, EventRepository
 from app.schemas.booking import BookTicketsRequest, BookingResponse
-from app.schemas.event import AddSeatsRequest, CreateEventRequest, EventResponse
+from app.schemas.event import (
+    AddSeatsRequest,
+    CreateEventRequest,
+    EventResponse,
+    UpdateEventRequest,
+)
 from app.security import require_admin, require_user
 from app.services.booking_service import (
     BookingConflictError,
@@ -83,6 +88,27 @@ async def create_event(
 ):
     try:
         return await event_service.create_event(payload)
+    except DuplicateEventCodeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.put("/{event_id}", response_model=EventResponse)
+async def update_event(
+    event_id: str,
+    payload: UpdateEventRequest,
+    _: dict = Depends(require_admin),
+    event_service: EventService = Depends(get_event_service),
+):
+    try:
+        return await event_service.update_event(event_id, payload)
+    except EventNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
     except DuplicateEventCodeError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
