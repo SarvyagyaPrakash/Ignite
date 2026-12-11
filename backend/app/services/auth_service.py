@@ -2,6 +2,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 
 from app.repositories.user_repository import DuplicateEmailError, UserRepository
+from app.schemas.auth import RegisterRequest
 from app.security import create_access_token
 
 
@@ -60,6 +61,30 @@ class AuthService:
     async def create_or_promote_admin(
         self, name: str, email: str, password: str
     ) -> dict:
-        raise NotImplementedError(
-            "AuthService.create_or_promote_admin is not implemented yet"
-        )
+        validated = RegisterRequest(name=name, email=email, password=password)
+        normalized_email = str(validated.email).strip().lower()
+        password_hash = self._password_hasher.hash(validated.password)
+
+        existing = await self._user_repo.find_by_email(normalized_email)
+        if existing is None:
+            user = await self._user_repo.create_user(
+                {
+                    "name": validated.name,
+                    "email": normalized_email,
+                    "password_hash": password_hash,
+                    "role": "admin",
+                }
+            )
+        else:
+            user = await self._user_repo.promote_to_admin(
+                existing["_id"],
+                name=validated.name,
+                password_hash=password_hash,
+            )
+
+        return {
+            "id": str(user["_id"]),
+            "name": user["name"],
+            "email": user["email"],
+            "role": user["role"],
+        }

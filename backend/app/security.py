@@ -1,12 +1,13 @@
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.config import get_settings
+from app.repositories.user_repository import UserRepository
 
-bearer_scheme = HTTPBearer()
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def create_access_token(user_id: str, role: str) -> str:
@@ -43,16 +44,38 @@ def decode_access_token(token: str) -> dict:
     return payload
 
 
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+async def require_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ) -> dict:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
+
     payload = decode_access_token(credentials.credentials)
-    return {"id": payload["sub"], "role": payload["role"]}
+    user = await UserRepository(request.app.state.db).find_by_id(payload["sub"])
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+        )
+
+    return {
+        "id": str(user["_id"]),
+        "name": user["name"],
+        "email": user["email"],
+        "role": user["role"],
+    }
 
 
-async def require_user():
-    raise NotImplementedError("require_user is not implemented yet")
-
-
-async def require_admin():
-    raise NotImplementedError("require_admin is not implemented yet")
+async def require_admin(
+    current_user: dict = Depends(require_user),
+) -> dict:
+    if current_user["role"] != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
+    return current_user
