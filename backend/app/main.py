@@ -17,18 +17,23 @@ async def lifespan(app: FastAPI):
         await close_mongo_connection(app)
 
 
-app = FastAPI(lifespan=lifespan)
-app.include_router(auth_router)
+def create_app() -> FastAPI:
+    application = FastAPI(lifespan=lifespan)
+    application.include_router(auth_router)
+
+    @application.get("/api/health")
+    async def health_check(
+        check_db: Callable[[], Awaitable[bool]] = Depends(get_database_checker),
+    ):
+        is_connected = await check_db()
+        if not is_connected:
+            return JSONResponse(
+                status_code=503,
+                content={"status": "error", "database": "disconnected"},
+            )
+        return {"status": "ok", "database": "connected"}
+
+    return application
 
 
-@app.get("/api/health")
-async def health_check(
-    check_db: Callable[[], Awaitable[bool]] = Depends(get_database_checker),
-):
-    is_connected = await check_db()
-    if not is_connected:
-        return JSONResponse(
-            status_code=503,
-            content={"status": "error", "database": "disconnected"},
-        )
-    return {"status": "ok", "database": "connected"}
+app = create_app()

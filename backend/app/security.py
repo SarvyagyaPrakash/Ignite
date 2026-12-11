@@ -48,3 +48,11 @@ def get_current_user(
 ) -> dict:
     payload = decode_access_token(credentials.credentials)
     return {"id": payload["sub"], "role": payload["role"]}
+
+
+async def require_user():
+    raise NotImplementedError("require_user is not implemented yet")
+
+
+async def require_admin():
+    raise NotImplementedError("require_admin is not implemented yet")

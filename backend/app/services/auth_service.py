@@ -56,3 +56,10 @@ class AuthService:
                 "role": user["role"],
             },
         }
+
+    async def create_or_promote_admin(
+        self, name: str, email: str, password: str
+    ) -> dict:
+        raise NotImplementedError(
+            "AuthService.create_or_promote_admin is not implemented yet"
+        )
