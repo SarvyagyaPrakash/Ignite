@@ -43,7 +43,10 @@ jobs:
           until docker exec mongo mongosh --quiet --eval "db.runCommand({ ping: 1 })" >/dev/null 2>&1; do
             sleep 1
           done
-          docker exec mongo mongosh --quiet --eval "rs.initiate()"
+          docker exec mongo mongosh --quiet --eval "rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]})"
+          until docker exec mongo mongosh --quiet --eval "quit(db.hello().isWritablePrimary ? 0 : 1)"; do
+            sleep 1
+          done
       - run: pip install -r requirements.txt
       - name: Run pytest
         env:
