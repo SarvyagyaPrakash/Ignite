@@ -1,11 +1,18 @@
 from datetime import datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 
+from app.repositories.booking_repository import BookingRepository
 from app.repositories.event_repository import DuplicateEventCodeError, EventRepository
+from app.schemas.booking import BookTicketsRequest, BookingResponse
 from app.schemas.event import CreateEventRequest, EventResponse
 from app.security import require_admin, require_user
+from app.services.booking_service import (
+    BookingConflictError,
+    BookingService,
+    EventNotFoundError,
+)
 from app.services.event_service import EventService
 
 router = APIRouter(prefix="/api/events", tags=["events"])
@@ -13,6 +20,14 @@ router = APIRouter(prefix="/api/events", tags=["events"])
 
 def get_event_service(request: Request) -> EventService:
     return EventService(EventRepository(request.app.state.db))
+
+
+def get_booking_service(request: Request) -> BookingService:
+    return BookingService(
+        mongo_client=request.app.state.mongo_client,
+        event_repository=EventRepository(request.app.state.db),
+        booking_repository=BookingRepository(request.app.state.db),
+    )
 
 
 @router.get("", response_model=list[EventResponse])
@@ -61,6 +76,37 @@ async def create_event(
     try:
         return await event_service.create_event(payload)
     except DuplicateEventCodeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/{event_id}/book",
+    response_model=BookingResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def book_event(
+    event_id: str,
+    payload: BookTicketsRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    current_user: dict = Depends(require_user),
+    booking_service: BookingService = Depends(get_booking_service),
+):
+    try:
+        return await booking_service.book_tickets(
+            user_id=current_user["id"],
+            event_id=event_id,
+            tickets=payload.tickets,
+            idempotency_key=idempotency_key,
+        )
+    except EventNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except BookingConflictError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),

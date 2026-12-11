@@ -1,5 +1,122 @@
-class BookingService:
-    """Stub for booking business logic."""
+from datetime import datetime, timezone
 
-    async def book_tickets(self, **kwargs) -> dict:
-        raise NotImplementedError("BookingService.book_tickets is not implemented yet")
+from pymongo import AsyncMongoClient
+
+from app.repositories.booking_repository import (
+    BookingRepository,
+    DuplicateIdempotencyKeyError,
+)
+from app.repositories.event_repository import EventRepository
+
+
+class EventNotFoundError(Exception):
+    """Raised when the target event does not exist."""
+
+
+class BookingConflictError(Exception):
+    """Raised when booking cannot proceed due to seats, past event, or idempotency mismatch."""
+
+
+def _format_booking(doc: dict) -> dict:
+    return {
+        "id": str(doc["_id"]),
+        "user_id": doc["user_id"],
+        "event_id": doc["event_id"],
+        "event_name": doc["event_name"],
+        "tickets": doc["tickets"],
+        "total_price": doc["total_price_paise"] / 100,
+        "booking_time": doc["booking_time"],
+        "status": doc["status"],
+    }
+
+
+def _to_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None or dt.utcoffset() is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _validate_idempotent_match(existing: dict, event_id: str, tickets: int) -> None:
+    if existing["event_id"] != event_id or existing["tickets"] != tickets:
+        raise BookingConflictError(
+            "Idempotency-Key already used with different booking details"
+        )
+
+
+class BookingService:
+    def __init__(
+        self,
+        mongo_client: AsyncMongoClient,
+        event_repository: EventRepository,
+        booking_repository: BookingRepository,
+    ) -> None:
+        self._mongo_client = mongo_client
+        self._event_repo = event_repository
+        self._booking_repo = booking_repository
+
+    async def book_tickets(
+        self,
+        *,
+        user_id: str,
+        event_id: str,
+        tickets: int,
+        idempotency_key: str | None = None,
+    ) -> dict:
+        if idempotency_key is not None:
+            existing = await self._booking_repo.find_by_idempotency_key(
+                user_id, idempotency_key
+            )
+            if existing is not None:
+                _validate_idempotent_match(existing, event_id, tickets)
+                return _format_booking(existing)
+
+        async def _txn(session):
+            now = datetime.now(timezone.utc)
+            if idempotency_key is not None:
+                existing_in_txn = await self._booking_repo.find_by_idempotency_key(
+                    user_id, idempotency_key, session=session
+                )
+                if existing_in_txn is not None:
+                    _validate_idempotent_match(existing_in_txn, event_id, tickets)
+                    return _format_booking(existing_in_txn)
+
+            updated_event = await self._event_repo.decrement_seats_if_available(
+                event_id, tickets, now, session=session
+            )
+            if updated_event is None:
+                event = await self._event_repo.find_by_id(event_id, session=session)
+                if event is None:
+                    raise EventNotFoundError("Event not found")
+                if _to_utc(event["starts_at"]) <= now:
+                    raise BookingConflictError("Cannot book a past event")
+                raise BookingConflictError("Not enough seats available")
+
+            booking_doc = {
+                "user_id": user_id,
+                "event_id": event_id,
+                "event_name": updated_event["name"],
+                "tickets": tickets,
+                "total_price_paise": updated_event["price_paise"] * tickets,
+                "booking_time": now,
+                "status": "confirmed",
+            }
+            if idempotency_key is not None:
+                booking_doc["idempotency_key"] = idempotency_key
+
+            created = await self._booking_repo.create_booking(
+                booking_doc, session=session
+            )
+            return _format_booking(created)
+
+        try:
+            async with self._mongo_client.start_session() as session:
+                return await session.with_transaction(_txn)
+        except DuplicateIdempotencyKeyError as exc:
+            assert idempotency_key is not None
+            existing = await self._booking_repo.find_by_idempotency_key(
+                user_id, idempotency_key
+            )
+            if existing is None:
+                raise BookingConflictError("Duplicate idempotency key") from exc
+            _validate_idempotent_match(existing, event_id, tickets)
+            return _format_booking(existing)

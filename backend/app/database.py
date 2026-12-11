@@ -23,6 +23,12 @@ async def connect_to_mongo(app: FastAPI) -> None:
     await app.state.db["users"].create_index("email", unique=True)
     await app.state.db["events"].create_index("code", unique=True)
     await app.state.db["events"].create_index("starts_at")
+    await app.state.db["bookings"].create_index("user_id")
+    await app.state.db["bookings"].create_index(
+        [("user_id", 1), ("idempotency_key", 1)],
+        unique=True,
+        partialFilterExpression={"idempotency_key": {"$type": "string"}},
+    )
 
 
 async def close_mongo_connection(app: FastAPI) -> None:

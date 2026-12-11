@@ -1,5 +1,8 @@
 from datetime import datetime
 
+from bson import ObjectId
+from pymongo import ReturnDocument
+from pymongo.asynchronous.client_session import AsyncClientSession
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError
 
@@ -14,6 +17,35 @@ class EventRepository:
 
     async def find_by_code(self, code: str) -> dict | None:
         return await self._collection.find_one({"code": code.strip().lower()})
+
+    async def find_by_id(
+        self, event_id: str, session: AsyncClientSession | None = None
+    ) -> dict | None:
+        if not ObjectId.is_valid(event_id):
+            return None
+        return await self._collection.find_one(
+            {"_id": ObjectId(event_id)}, session=session
+        )
+
+    async def decrement_seats_if_available(
+        self,
+        event_id: str,
+        tickets: int,
+        now: datetime,
+        session: AsyncClientSession | None = None,
+    ) -> dict | None:
+        if not ObjectId.is_valid(event_id):
+            return None
+        return await self._collection.find_one_and_update(
+            {
+                "_id": ObjectId(event_id),
+                "starts_at": {"$gt": now},
+                "seats_available": {"$gte": tickets},
+            },
+            {"$inc": {"seats_available": -tickets}},
+            return_document=ReturnDocument.AFTER,
+            session=session,
+        )
 
     async def create_event(self, event_data: dict) -> dict:
         try:
