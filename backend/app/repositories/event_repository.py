@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError
 
@@ -22,8 +24,10 @@ class EventRepository:
             ) from exc
         return {**event_data, "_id": result.inserted_id}
 
-    async def list_upcoming(self, now) -> list[dict]:
-        raise NotImplementedError("EventRepository.list_upcoming is not implemented yet")
+    async def list_upcoming(self, now: datetime) -> list[dict]:
+        cursor = self._collection.find({"starts_at": {"$gt": now}}).sort("starts_at", 1)
+        return await cursor.to_list(length=None)
 
     async def search_upcoming(self, query: dict) -> list[dict]:
-        raise NotImplementedError("EventRepository.search_upcoming is not implemented yet")
+        cursor = self._collection.find(query).sort("starts_at", 1)
+        return await cursor.to_list(length=None)
