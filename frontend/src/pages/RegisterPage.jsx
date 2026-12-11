@@ -40,7 +40,7 @@ export default function RegisterPage() {
           <p className="mono-label relative text-xs text-pink/80">
             02 // NEW PASS HOLDER
           </p>
-          <h1 className="font-poster relative mt-4 text-[clamp(2.8rem,7vw,5.8rem)] text-pink">
+          <h1 className="font-poster relative mt-4 text-[clamp(2.1rem,4.5vw,3.9rem)] text-pink">
             CREATE
             <br />
             ACCOUNT

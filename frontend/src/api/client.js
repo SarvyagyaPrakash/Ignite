@@ -57,9 +57,10 @@ async function apiRequest(path, { method = "GET", body, headers = {} } = {}) {
       headers: requestHeaders,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-  } catch {
+  } catch (networkErr) {
+    console.error("API request failed:", `${API_BASE_URL}${path}`, networkErr);
     const err = new Error(
-      "Cannot reach the server right now. It may be waking up or offline — please wait a few seconds and try again."
+      `Cannot reach the server (${API_BASE_URL}). It may be waking up or offline — please wait a few seconds and try again.`
     );
     err.status = 0;
     throw err;
