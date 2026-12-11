@@ -5,7 +5,7 @@ rootdir: /Users/sarvyagyaprakash/DRIVE/CODE/Kata/backend
 configfile: pytest.ini
 testpaths: tests
 plugins: cov-7.1.0, anyio-4.16.0
-collecting ... collected 72 items
+collecting ... collected 73 items
 
 tests/test_auth_dependencies.py::test_require_user_and_admin_reject_missing_token_with_401 PASSED [  1%]
 tests/test_auth_dependencies.py::test_require_user_and_admin_reject_bad_token_with_401 PASSED [  2%]
@@ -14,63 +14,64 @@ tests/test_auth_dependencies.py::test_normal_user_allowed_on_user_route_and_forb
 tests/test_auth_dependencies.py::test_admin_route_reads_role_from_database_not_from_token PASSED [  6%]
 tests/test_auth_dependencies.py::test_admin_user_allowed_on_admin_route PASSED [  8%]
 tests/test_auth_dependencies.py::test_create_or_promote_admin_promotes_existing_user PASSED [  9%]
-tests/test_auth_login.py::test_login_success_returns_token_and_user PASSED [ 11%]
+tests/test_auth_login.py::test_login_success_returns_token_and_user PASSED [ 10%]
 tests/test_auth_login.py::test_login_wrong_password_and_unknown_email_give_same_401_message PASSED [ 12%]
 tests/test_auth_login.py::test_login_rate_limits_after_5_failed_attempts_for_same_email_and_ip PASSED [ 13%]
 tests/test_auth_register.py::test_register_success_returns_201_with_user_fields_and_no_password PASSED [ 15%]
 tests/test_auth_register.py::test_register_stores_password_as_argon2_hash PASSED [ 16%]
-tests/test_auth_register.py::test_register_duplicate_email_any_case_returns_409 PASSED [ 18%]
+tests/test_auth_register.py::test_register_duplicate_email_any_case_returns_409 PASSED [ 17%]
 tests/test_auth_register.py::test_register_invalid_email_returns_422 PASSED [ 19%]
 tests/test_auth_register.py::test_register_blank_name_returns_422[] PASSED [ 20%]
-tests/test_auth_register.py::test_register_blank_name_returns_422[   ] PASSED [ 22%]
+tests/test_auth_register.py::test_register_blank_name_returns_422[   ] PASSED [ 21%]
 tests/test_auth_register.py::test_register_password_under_8_chars_returns_422 PASSED [ 23%]
-tests/test_auth_register.py::test_register_password_over_128_chars_returns_422 PASSED [ 25%]
+tests/test_auth_register.py::test_register_password_over_128_chars_returns_422 PASSED [ 24%]
 tests/test_auth_register.py::test_register_sending_role_field_returns_422 PASSED [ 26%]
 tests/test_bookings_book.py::test_book_requires_login PASSED             [ 27%]
-tests/test_bookings_book.py::test_book_success_lowers_seats_stores_fields_and_keeps_total_after_price_change PASSED [ 29%]
+tests/test_bookings_book.py::test_book_success_lowers_seats_stores_fields_and_keeps_total_after_price_change PASSED [ 28%]
 tests/test_bookings_book.py::test_book_invalid_ticket_counts_return_422[0] PASSED [ 30%]
 tests/test_bookings_book.py::test_book_invalid_ticket_counts_return_422[-1] PASSED [ 31%]
-tests/test_bookings_book.py::test_book_invalid_ticket_counts_return_422[1.5] PASSED [ 33%]
+tests/test_bookings_book.py::test_book_invalid_ticket_counts_return_422[1.5] PASSED [ 32%]
 tests/test_bookings_book.py::test_book_invalid_ticket_counts_return_422[2] PASSED [ 34%]
-tests/test_bookings_book.py::test_book_invalid_ticket_counts_return_422[True] PASSED [ 36%]
-tests/test_bookings_book.py::test_book_invalid_ticket_counts_return_422[1000001] PASSED [ 37%]
+tests/test_bookings_book.py::test_book_invalid_ticket_counts_return_422[True] PASSED [ 35%]
+tests/test_bookings_book.py::test_book_invalid_ticket_counts_return_422[1000001] PASSED [ 36%]
 tests/test_bookings_book.py::test_book_more_than_available_returns_409_and_changes_nothing PASSED [ 38%]
-tests/test_bookings_book.py::test_book_past_event_returns_409_and_changes_nothing PASSED [ 40%]
+tests/test_bookings_book.py::test_book_past_event_returns_409_and_changes_nothing PASSED [ 39%]
 tests/test_bookings_book.py::test_book_unknown_or_bad_id_returns_404[not-an-id] PASSED [ 41%]
-tests/test_bookings_book.py::test_book_unknown_or_bad_id_returns_404[507f1f77bcf86cd799439011] PASSED [ 43%]
-tests/test_bookings_book.py::test_book_100_simultaneous_requests_on_10_seats_exactly_10_succeed PASSED [ 44%]
+tests/test_bookings_book.py::test_book_unknown_or_bad_id_returns_404[507f1f77bcf86cd799439011] PASSED [ 42%]
+tests/test_bookings_book.py::test_book_100_simultaneous_requests_on_10_seats_exactly_10_succeed PASSED [ 43%]
 tests/test_bookings_book.py::test_book_idempotency_key_returns_original_and_rejects_mismatched_details PASSED [ 45%]
-tests/test_bookings_book.py::test_book_5_simultaneous_requests_with_same_idempotency_key_book_once PASSED [ 47%]
-tests/test_bookings_manage.py::test_my_bookings_requires_login PASSED    [ 48%]
-tests/test_bookings_manage.py::test_my_bookings_returns_newest_first_with_event_details_and_can_cancel PASSED [ 50%]
-tests/test_bookings_manage.py::test_cancel_booking_owner_only_once_returns_seats_and_keeps_name_after_delete PASSED [ 51%]
+tests/test_bookings_book.py::test_book_5_simultaneous_requests_with_same_idempotency_key_book_once PASSED [ 46%]
+tests/test_bookings_manage.py::test_my_bookings_requires_login PASSED    [ 47%]
+tests/test_bookings_manage.py::test_my_bookings_returns_newest_first_with_event_details_and_can_cancel PASSED [ 49%]
+tests/test_bookings_manage.py::test_cancel_booking_owner_only_once_returns_seats_and_keeps_name_after_delete PASSED [ 50%]
 tests/test_bookings_manage.py::test_cancel_booking_after_event_started_returns_409 PASSED [ 52%]
-tests/test_bookings_manage.py::test_cancel_unknown_booking_returns_404 PASSED [ 54%]
-tests/test_events_create.py::test_create_event_admin_returns_201 PASSED  [ 55%]
-tests/test_events_create.py::test_create_event_normal_user_returns_403 PASSED [ 56%]
+tests/test_bookings_manage.py::test_cancel_unknown_booking_returns_404 PASSED [ 53%]
+tests/test_bookings_manage.py::test_partial_cancel_returns_chosen_seats_and_keeps_remaining_confirmed PASSED [ 54%]
+tests/test_events_create.py::test_create_event_admin_returns_201 PASSED  [ 56%]
+tests/test_events_create.py::test_create_event_normal_user_returns_403 PASSED [ 57%]
 tests/test_events_create.py::test_create_event_without_token_returns_401 PASSED [ 58%]
-tests/test_events_create.py::test_create_event_duplicate_code_any_case_returns_409_with_clear_message PASSED [ 59%]
+tests/test_events_create.py::test_create_event_duplicate_code_any_case_returns_409_with_clear_message PASSED [ 60%]
 tests/test_events_create.py::test_create_event_blank_fields_return_422[code] PASSED [ 61%]
-tests/test_events_create.py::test_create_event_blank_fields_return_422[name] PASSED [ 62%]
-tests/test_events_create.py::test_create_event_blank_fields_return_422[venue] PASSED [ 63%]
+tests/test_events_create.py::test_create_event_blank_fields_return_422[name] PASSED [ 63%]
+tests/test_events_create.py::test_create_event_blank_fields_return_422[venue] PASSED [ 64%]
 tests/test_events_create.py::test_create_event_blank_fields_return_422[category] PASSED [ 65%]
-tests/test_events_create.py::test_create_event_negative_price_returns_422 PASSED [ 66%]
+tests/test_events_create.py::test_create_event_negative_price_returns_422 PASSED [ 67%]
 tests/test_events_create.py::test_create_event_negative_or_decimal_seats_return_422[-1] PASSED [ 68%]
 tests/test_events_create.py::test_create_event_negative_or_decimal_seats_return_422[10.5] PASSED [ 69%]
-tests/test_events_create.py::test_create_event_date_without_timezone_returns_422 PASSED [ 70%]
+tests/test_events_create.py::test_create_event_date_without_timezone_returns_422 PASSED [ 71%]
 tests/test_events_manage.py::test_add_seats_admin_succeeds_and_user_forbidden PASSED [ 72%]
 tests/test_events_manage.py::test_add_seats_invalid_values_return_422[0] PASSED [ 73%]
 tests/test_events_manage.py::test_add_seats_invalid_values_return_422[-5] PASSED [ 75%]
 tests/test_events_manage.py::test_add_seats_invalid_values_return_422[2.5] PASSED [ 76%]
-tests/test_events_manage.py::test_add_seats_invalid_values_return_422[True] PASSED [ 77%]
+tests/test_events_manage.py::test_add_seats_invalid_values_return_422[True] PASSED [ 78%]
 tests/test_events_manage.py::test_add_seats_invalid_values_return_422[5] PASSED [ 79%]
 tests/test_events_manage.py::test_add_seats_invalid_values_return_422[1000001] PASSED [ 80%]
-tests/test_events_manage.py::test_add_seats_unknown_or_bad_id_returns_404[not-an-id] PASSED [ 81%]
+tests/test_events_manage.py::test_add_seats_unknown_or_bad_id_returns_404[not-an-id] PASSED [ 82%]
 tests/test_events_manage.py::test_add_seats_unknown_or_bad_id_returns_404[507f1f77bcf86cd799439011] PASSED [ 83%]
 tests/test_events_manage.py::test_update_event_admin_only_and_rejects_seats_and_duplicate_code PASSED [ 84%]
 tests/test_events_manage.py::test_delete_event_protection_blocks_confirmed_bookings_and_allows_unbooked PASSED [ 86%]
 tests/test_events_search.py::test_list_and_search_require_login PASSED   [ 87%]
-tests/test_events_search.py::test_list_events_returns_only_upcoming_soonest_first PASSED [ 88%]
+tests/test_events_search.py::test_list_events_returns_only_upcoming_soonest_first PASSED [ 89%]
 tests/test_events_search.py::test_search_by_partial_name_and_venue_ignoring_case PASSED [ 90%]
 tests/test_events_search.py::test_search_by_category_date_range_price_range_and_combined PASSED [ 91%]
 tests/test_events_search.py::test_search_treats_special_regex_characters_as_plain_text PASSED [ 93%]
@@ -91,7 +92,7 @@ app/database.py                             34      2    94%   48-49
 app/main.py                                 38      0   100%
 app/rate_limit.py                           41      0   100%
 app/repositories/__init__.py                 0      0   100%
-app/repositories/booking_repository.py      31      3    90%   53-54, 63
+app/repositories/booking_repository.py      35      4    89%   53-54, 63, 79
 app/repositories/event_repository.py        54      7    87%   33, 56, 64, 71-72, 99-100
 app/repositories/user_repository.py         22      3    86%   20, 26-27
 app/routes/__init__.py                       0      0   100%
@@ -100,13 +101,13 @@ app/routes/bookings.py                      22      0   100%
 app/routes/events.py                        61      1    98%   108
 app/schemas/__init__.py                      0      0   100%
 app/schemas/auth.py                         25      0   100%
-app/schemas/booking.py                      17      0   100%
+app/schemas/booking.py                      19      0   100%
 app/schemas/event.py                       100      7    93%   53, 87, 95, 103, 110, 117, 119
 app/security.py                             33      2    94%   40, 60
 app/services/__init__.py                     0      0   100%
 app/services/auth_service.py                38      0   100%
-app/services/booking_service.py             93     10    89%   44, 88-89, 123-130, 178
+app/services/booking_service.py            104     10    90%   44, 88-89, 123-130, 209
 app/services/event_service.py               88      3    97%   35, 128, 146
 ----------------------------------------------------------------------
-TOTAL                                      741     38    95%
-======================== 72 passed in 287.77s (0:04:47) ========================
+TOTAL                                      758     39    95%
+======================== 73 passed in 273.60s (0:04:33) ========================

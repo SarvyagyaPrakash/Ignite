@@ -87,8 +87,7 @@ Run from `backend/` with the virtual environment active (or `.venv/bin/python`):
 ## Limitations
 
 - **In-memory rate limiter**: Login rate limiting (5 per email+IP, 10 per email per 15 minutes) is stored in memory, so it resets on server restart and is per worker process.
-- **Frontend tests**: Vitest component/UI tests have not been written yet; the frontend is verified via `vite build` and live API integration checks.
-- **Screenshots**: Visual screenshots in `docs/screenshots/` have not been captured yet.
+- **Screenshots**: Visual screenshots in `docs/screenshots/` need to be captured and saved before final submission.
 
 ---
 
@@ -105,8 +104,9 @@ Run from `backend/` with the virtual environment active (or `.venv/bin/python`):
 | List & search require login, return upcoming soonest first, filter safely, escape regex, reject min > max | `backend/tests/test_events_search.py` | `test_list_and_search_require_login`, `test_list_events_returns_only_upcoming_soonest_first`, `test_search_by_partial_name_and_venue_ignoring_case`, `test_search_by_category_date_range_price_range_and_combined`, `test_search_treats_special_regex_characters_as_plain_text`, `test_search_min_greater_than_max_returns_422` |
 | Add seats (admin only, strict 1..1,000,000), update event (forbids `seats_available`, rejects duplicate code), delete protection | `backend/tests/test_events_manage.py` | `test_add_seats_admin_succeeds_and_user_forbidden`, `test_add_seats_invalid_values_return_422`, `test_add_seats_unknown_or_bad_id_returns_404`, `test_update_event_admin_only_and_rejects_seats_and_duplicate_code`, `test_delete_event_protection_blocks_confirmed_bookings_and_allows_unbooked` |
 | Booking validates tickets, rejects past/sold-out/unknown events, preserves total price, prevents overselling under 100 concurrent requests, enforces `Idempotency-Key` | `backend/tests/test_bookings_book.py` | `test_book_requires_login`, `test_book_success_lowers_seats_stores_fields_and_keeps_total_after_price_change`, `test_book_invalid_ticket_counts_return_422`, `test_book_more_than_available_returns_409_and_changes_nothing`, `test_book_past_event_returns_409_and_changes_nothing`, `test_book_unknown_or_bad_id_returns_404`, `test_book_100_simultaneous_requests_on_10_seats_exactly_10_succeed`, `test_book_idempotency_key_returns_original_and_rejects_mismatched_details`, `test_book_5_simultaneous_requests_with_same_idempotency_key_book_once` |
-| My Bookings lists newest first with venue/time/`can_cancel`; cancel is owner-only, before start, once, returns seats, keeps name after event deletion | `backend/tests/test_bookings_manage.py` | `test_my_bookings_requires_login`, `test_my_bookings_returns_newest_first_with_event_details_and_can_cancel`, `test_cancel_booking_owner_only_once_returns_seats_and_keeps_name_after_delete`, `test_cancel_booking_after_event_started_returns_409`, `test_cancel_unknown_booking_returns_404` |
+| My Bookings lists newest first with venue/time/`can_cancel`; cancel is owner-only, before start, once (full or partial seats), returns seats, keeps name after event deletion | `backend/tests/test_bookings_manage.py` | `test_my_bookings_requires_login`, `test_my_bookings_returns_newest_first_with_event_details_and_can_cancel`, `test_cancel_booking_owner_only_once_returns_seats_and_keeps_name_after_delete`, `test_cancel_booking_after_event_started_returns_409`, `test_cancel_unknown_booking_returns_404`, `test_partial_cancel_returns_chosen_seats_and_keeps_remaining_confirmed` |
 | CORS & security headers (`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`) | `backend/tests/test_security_headers.py` | `test_security_headers_present_on_responses`, `test_cors_allows_configured_origin_and_blocks_unknown_origin` |
+| Frontend SPA (login, ticket card, booking dialog stepper & `Idempotency-Key`, partial/full cancel in My Bookings) | `frontend/src/test/*.test.jsx` | `LoginPage.test.jsx`, `EventTicketCard.test.jsx`, `BookingDialog.test.jsx`, `MyBookingsPage.test.jsx` |
 
 ---
 
