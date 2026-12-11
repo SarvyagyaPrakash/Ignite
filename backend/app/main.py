@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app.database import close_mongo_connection, connect_to_mongo, get_database_checker
 from app.routes.auth import router as auth_router
+from app.routes.bookings import router as bookings_router
 from app.routes.events import router as events_router
 
 
@@ -22,6 +23,7 @@ def create_app() -> FastAPI:
     application = FastAPI(lifespan=lifespan)
     application.include_router(auth_router)
     application.include_router(events_router)
+    application.include_router(bookings_router)
 
     @application.get("/api/health")
     async def health_check(
