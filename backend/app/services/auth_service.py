@@ -1,6 +1,12 @@
 from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
 
 from app.repositories.user_repository import DuplicateEmailError, UserRepository
+from app.security import create_access_token
+
+
+class InvalidCredentialsError(Exception):
+    """Raised when login email or password is incorrect."""
 
 
 class AuthService:
@@ -29,4 +35,24 @@ class AuthService:
         }
 
     async def login_user(self, email: str, password: str) -> dict:
-        raise NotImplementedError("AuthService.login_user is not implemented yet")
+        normalized_email = email.strip().lower()
+        user = await self._user_repo.find_by_email(normalized_email)
+        if user is None:
+            raise InvalidCredentialsError("Invalid email or password")
+
+        try:
+            self._password_hasher.verify(user["password_hash"], password)
+        except VerifyMismatchError as exc:
+            raise InvalidCredentialsError("Invalid email or password") from exc
+
+        token = create_access_token(user_id=str(user["_id"]), role=user["role"])
+        return {
+            "access_token": token,
+            "token_type": "bearer",
+            "user": {
+                "id": str(user["_id"]),
+                "name": user["name"],
+                "email": user["email"],
+                "role": user["role"],
+            },
+        }
