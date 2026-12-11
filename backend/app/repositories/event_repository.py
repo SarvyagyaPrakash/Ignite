@@ -21,3 +21,9 @@ class EventRepository:
                 f"Event with code '{event_data['code']}' already exists"
             ) from exc
         return {**event_data, "_id": result.inserted_id}
+
+    async def list_upcoming(self, now) -> list[dict]:
+        raise NotImplementedError("EventRepository.list_upcoming is not implemented yet")
+
+    async def search_upcoming(self, query: dict) -> list[dict]:
+        raise NotImplementedError("EventRepository.search_upcoming is not implemented yet")

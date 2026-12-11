@@ -38,3 +38,11 @@ class EventService:
         }
         created = await self._event_repo.create_event(event_doc)
         return _format_event(created)
+
+    async def list_upcoming_events(self) -> list[dict]:
+        raise NotImplementedError(
+            "EventService.list_upcoming_events is not implemented yet"
+        )
+
+    async def search_events(self, **filters) -> list[dict]:
+        raise NotImplementedError("EventService.search_events is not implemented yet")
