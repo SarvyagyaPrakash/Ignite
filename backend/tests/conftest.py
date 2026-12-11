@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.database import create_mongo_client
 from app.main import app
+from app.rate_limit import reset_login_limiter
 
 
 def _ensure_test_database_name(db_name: str) -> None:
@@ -31,6 +32,7 @@ async def _clear_test_database() -> None:
 def reset_test_database(monkeypatch):
     monkeypatch.setenv("DATABASE_NAME", "ticket_booking_test")
     _ensure_test_database_name(os.environ["DATABASE_NAME"])
+    reset_login_limiter()
     asyncio.run(_clear_test_database())
 
 

@@ -27,3 +27,6 @@ class AuthService:
             "email": created["email"],
             "role": created["role"],
         }
+
+    async def login_user(self, email: str, password: str) -> dict:
+        raise NotImplementedError("AuthService.login_user is not implemented yet")
