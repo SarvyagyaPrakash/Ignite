@@ -59,4 +59,8 @@
 - **Data representation**: Money is stored as integer paise; times are stored in UTC.
 - **Event deletion**: Cannot delete an event that has confirmed bookings.
 - **Seat updates**: `PUT /api/events/:id` cannot change seats; only `POST /api/events/:id/add-seats` can.
+- **Event codes**: Trimmed and case-insensitive.
+- **Event category**: Free text, stored in lowercase.
+- **Ticket price**: API accepts `ticket_price` in rupees with at most 2 decimal places, stored in the database as integer paise.
+- **Event start time (`starts_at`)**: Must include a timezone; past dates may be created, but are not listed as upcoming.
 - **Traceability**: A table in `README.md` maps every rule to its corresponding test.
