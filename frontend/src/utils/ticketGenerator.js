@@ -5,37 +5,60 @@ const OXBLOOD = "#70020F";
 const PINK = "#FEDEE1";
 const INK = "#0A0708";
 
-function wrapTextLines(ctx, text, maxWidth, maxLines = 2) {
-  const words = String(text).split(/\s+/).filter(Boolean);
-  const lines = [];
-  let current = "";
+const LOGICAL_WIDTH = 960;
+const LOGICAL_HEIGHT = 420;
+const SCALE = 4; // 3840 x 1680 Ultra HD (4K)
 
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      current = word;
-      if (lines.length === maxLines - 1) break;
+function fitTitleLines(ctx, text, maxWidth) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const sizes = [30, 26, 23, 20, 18];
+
+  for (const fontSize of sizes) {
+    ctx.font = `900 ${fontSize}px 'Archivo', sans-serif`;
+    const lines = [];
+    let current = "";
+    let overflowed = false;
+
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = word;
+        if (lines.length >= 2) {
+          overflowed = true;
+          break;
+        }
+      }
+    }
+    if (current) lines.push(current);
+
+    if (!overflowed && lines.length <= 2) {
+      const fitsAll = lines.every((l) => ctx.measureText(l).width <= maxWidth);
+      if (fitsAll) {
+        return { fontSize, lines };
+      }
     }
   }
-  if (current && lines.length < maxLines) {
-    lines.push(current);
-  }
-  return lines;
+
+  ctx.font = "900 18px 'Archivo', sans-serif";
+  return { fontSize: 18, lines: [String(text)] };
 }
 
 export function downloadIgniteTicket(booking) {
   const canvas = document.createElement("canvas");
-  canvas.width = 960;
-  canvas.height = 420;
+  canvas.width = LOGICAL_WIDTH * SCALE;
+  canvas.height = LOGICAL_HEIGHT * SCALE;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
+  ctx.scale(SCALE, SCALE);
+  ctx.imageSmoothingEnabled = false;
+
   // Outer oxblood poster field
   ctx.fillStyle = OXBLOOD;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
   // Inner sharp black ticket card
   ctx.fillStyle = INK;
@@ -70,21 +93,22 @@ export function downloadIgniteTicket(booking) {
   ctx.lineTo(leftMaxRight, 82);
   ctx.stroke();
 
-  // Event title (wrapped safely within leftMaxWidth)
-  ctx.fillStyle = PINK;
-  ctx.font = "900 30px 'Archivo', sans-serif";
-  const titleLines = wrapTextLines(
+  // Event title (auto-scaled & wrapped so zero words are ever clipped)
+  const fullTitle = String(booking.event_name || "EVENT").toUpperCase();
+  const { fontSize, lines: titleLines } = fitTitleLines(
     ctx,
-    String(booking.event_name || "EVENT").toUpperCase(),
-    leftMaxWidth,
-    2
+    fullTitle,
+    leftMaxWidth
   );
+  ctx.fillStyle = PINK;
+  ctx.font = `900 ${fontSize}px 'Archivo', sans-serif`;
+  const lineHeight = Math.round(fontSize * 1.22);
   titleLines.forEach((line, idx) => {
-    ctx.fillText(line, leftX, 128 + idx * 38);
+    ctx.fillText(line, leftX, 126 + idx * lineHeight);
   });
 
   // Details (aligned cleanly in two columns: label + value)
-  const detailsStartY = titleLines.length > 1 ? 212 : 190;
+  const detailsStartY = titleLines.length > 1 ? 126 + lineHeight + 48 : 188;
   const eventAt = formatPosterDate(booking.starts_at);
   const bookedAt = formatPosterDate(booking.booking_time);
   const rows = [
@@ -103,7 +127,7 @@ export function downloadIgniteTicket(booking) {
     ctx.fillStyle = "rgba(254, 222, 225, 0.65)";
     ctx.fillText(label, leftX, y);
     ctx.fillStyle = PINK;
-    ctx.fillText(val.slice(0, 48), leftX + 78, y);
+    ctx.fillText(val, leftX + 78, y, leftMaxWidth - 78);
   });
 
   // Booking ID footer
@@ -122,7 +146,7 @@ export function downloadIgniteTicket(booking) {
   ctx.stroke();
   ctx.restore();
 
-  // QR Code centered inside right stub
+  // QR Code centered inside right stub (crisp integer pixels at 4x scale)
   const qrPayload = `IGNITE:${booking.id}`;
   const matrix = buildQrMatrix(qrPayload);
   const quiet = 2;
