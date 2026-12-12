@@ -168,3 +168,16 @@ def test_search_min_greater_than_max_returns_422(client):
         headers=user_headers,
     )
     assert bad_dates.status_code == 422
+
+
+def test_blank_name_search_returns_all_upcoming_events(client):
+    admin_headers, user_headers = _get_admin_and_user_headers(client)
+    _seed_sample_events(client, admin_headers)
+
+    empty_name = client.get(f"{SEARCH_URL}?name=", headers=user_headers)
+    assert empty_name.status_code == 200
+    assert [e["code"] for e in empty_name.json()] == ["soon-1", "regex-1", "later-1"]
+
+    spaces_name = client.get(f"{SEARCH_URL}?name=%20%20%20", headers=user_headers)
+    assert spaces_name.status_code == 200
+    assert [e["code"] for e in spaces_name.json()] == ["soon-1", "regex-1", "later-1"]

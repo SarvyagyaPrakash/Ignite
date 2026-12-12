@@ -9,7 +9,7 @@ from app.config import get_settings
 
 def create_mongo_client() -> tuple[AsyncMongoClient, str]:
     settings = get_settings()
-    options: dict = {"serverSelectionTimeoutMS": 3000}
+    options: dict = {"serverSelectionTimeoutMS": 8000}
     if "mongodb+srv" in settings.mongodb_uri or "tls=true" in settings.mongodb_uri.lower():
         options["tlsCAFile"] = certifi.where()
     client = AsyncMongoClient(settings.mongodb_uri, **options)

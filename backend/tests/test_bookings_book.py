@@ -236,3 +236,42 @@ def test_book_5_simultaneous_requests_with_same_idempotency_key_book_once(client
 
     listed = client.get("/api/events", headers=user_headers).json()
     assert listed[0]["seats_available"] == 8
+
+
+def test_same_idempotency_key_for_two_users_makes_two_bookings(client):
+    admin_headers, alice_headers, _ = _get_admin_and_user_headers(client)
+    event = _create_event(client, admin_headers, seats_available=10)
+
+    bob_reg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Bob",
+            "email": "bob@example.com",
+            "password": "strongpassword123",
+        },
+    )
+    assert bob_reg.status_code == 201
+    bob_login = client.post(
+        "/api/auth/login",
+        json={"email": "bob@example.com", "password": "strongpassword123"},
+    )
+    assert bob_login.status_code == 200
+    bob_headers = {"Authorization": f"Bearer {bob_login.json()['access_token']}"}
+
+    alice_resp = client.post(
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 1},
+        headers={**alice_headers, "Idempotency-Key": "shared-key"},
+    )
+    bob_resp = client.post(
+        f"/api/events/{event['id']}/book",
+        json={"tickets": 1},
+        headers={**bob_headers, "Idempotency-Key": "shared-key"},
+    )
+
+    assert alice_resp.status_code == 201
+    assert bob_resp.status_code == 201
+    assert alice_resp.json()["id"] != bob_resp.json()["id"]
+
+    listed = client.get("/api/events", headers=alice_headers).json()
+    assert listed[0]["seats_available"] == 8
