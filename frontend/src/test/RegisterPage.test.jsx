@@ -29,7 +29,7 @@ describe("RegisterPage", () => {
     renderRegister();
     await user.type(screen.getByLabelText(/full name/i), "Alice");
     await user.type(screen.getByLabelText(/email address/i), "alice@example.com");
-    await user.type(screen.getByLabelText(/password/i), "strongpassword123");
+    await user.type(screen.getByLabelText(/password/i, { selector: "input" }), "strongpassword123");
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
     await waitFor(() => {
@@ -51,7 +51,7 @@ describe("RegisterPage", () => {
     renderRegister();
     await user.type(screen.getByLabelText(/full name/i), "Alice");
     await user.type(screen.getByLabelText(/email address/i), "alice@example.com");
-    await user.type(screen.getByLabelText(/password/i), "strongpassword123");
+    await user.type(screen.getByLabelText(/password/i, { selector: "input" }), "strongpassword123");
     await user.click(screen.getByRole("button", { name: /create account/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(

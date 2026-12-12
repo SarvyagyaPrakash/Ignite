@@ -33,7 +33,7 @@ describe("LoginPage", () => {
 
     renderLogin();
     await user.type(screen.getByLabelText(/email address/i), "alice@example.com");
-    await user.type(screen.getByLabelText(/password/i), "strongpassword123");
+    await user.type(screen.getByLabelText(/password/i, { selector: "input" }), "strongpassword123");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
     await waitFor(() => {
@@ -50,11 +50,25 @@ describe("LoginPage", () => {
 
     renderLogin();
     await user.type(screen.getByLabelText(/email address/i), "alice@example.com");
-    await user.type(screen.getByLabelText(/password/i), "wrongpassword");
+    await user.type(screen.getByLabelText(/password/i, { selector: "input" }), "wrongpassword");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "ERROR: Invalid email or password"
     );
+  });
+
+  it("toggles password visibility when clicking SHOW and HIDE", async () => {
+    const user = userEvent.setup();
+    renderLogin();
+
+    const passwordInput = screen.getByLabelText("PASSWORD");
+    expect(passwordInput).toHaveAttribute("type", "password");
+
+    await user.click(screen.getByRole("button", { name: /show password/i }));
+    expect(passwordInput).toHaveAttribute("type", "text");
+
+    await user.click(screen.getByRole("button", { name: /hide password/i }));
+    expect(passwordInput).toHaveAttribute("type", "password");
   });
 });

@@ -9,6 +9,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { formatPosterDate, formatPrice } from "../utils/formatters";
+import { downloadIgniteTicket } from "../utils/ticketGenerator";
 
 function BookingStubCard({
   booking,
@@ -17,6 +18,7 @@ function BookingStubCard({
   cancelCount,
   onChangeCancelCount,
   onRequestCancel,
+  onDownloadTicket,
   onKeep,
   onConfirmCancel,
 }) {
@@ -56,16 +58,27 @@ function BookingStubCard({
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs uppercase tracking-wider">
         <span className="font-mono text-pink/65">ID: {booking.id}</span>
 
-        {booking.can_cancel && !isConfirming && (
-          <button
-            type="button"
-            disabled={isCancelling}
-            onClick={() => onRequestCancel(booking)}
-            className="mono-label border border-pink bg-oxblood px-4 py-2 text-xs font-semibold text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink disabled:opacity-50"
-          >
-            {isCancelling ? "CANCELLING..." : "CANCEL ->"}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {booking.status === "confirmed" && (
+            <button
+              type="button"
+              onClick={() => onDownloadTicket(booking)}
+              className="mono-label border border-pink/70 bg-ink px-4 py-2 text-xs font-semibold text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink"
+            >
+              DOWNLOAD TICKET -&gt;
+            </button>
+          )}
+          {booking.can_cancel && !isConfirming && (
+            <button
+              type="button"
+              disabled={isCancelling}
+              onClick={() => onRequestCancel(booking)}
+              className="mono-label border border-pink bg-oxblood px-4 py-2 text-xs font-semibold text-pink hover:bg-pink hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink disabled:opacity-50"
+            >
+              {isCancelling ? "CANCELLING..." : "CANCEL ->"}
+            </button>
+          )}
+        </div>
       </div>
 
       {isConfirming && (
@@ -283,6 +296,10 @@ export default function MyBookingsPage() {
                     cancelCount={cancelCount}
                     onChangeCancelCount={setCancelCount}
                     onRequestCancel={handleRequestCancel}
+                    onDownloadTicket={(b) => {
+                      downloadIgniteTicket(b);
+                      showToast("E-ticket downloaded.");
+                    }}
                     onKeep={() => setConfirmId(null)}
                     onConfirmCancel={handleConfirmCancel}
                   />
@@ -310,6 +327,10 @@ export default function MyBookingsPage() {
                     cancelCount={cancelCount}
                     onChangeCancelCount={setCancelCount}
                     onRequestCancel={handleRequestCancel}
+                    onDownloadTicket={(b) => {
+                      downloadIgniteTicket(b);
+                      showToast("E-ticket downloaded.");
+                    }}
                     onKeep={() => setConfirmId(null)}
                     onConfirmCancel={handleConfirmCancel}
                   />

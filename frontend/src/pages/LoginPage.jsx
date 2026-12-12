@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { loginUser } from "../api/client";
+import PasswordInput from "../components/PasswordInput";
 import { PosterErrorBanner } from "../components/PosterStates";
 import { useAuth } from "../context/AuthContext";
 
@@ -93,24 +94,14 @@ export default function LoginPage() {
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="login-password"
-                className="mono-label block text-xs text-pink"
-              >
-                PASSWORD
-              </label>
-              <input
-                id="login-password"
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="ENTER PASSWORD"
-                className="mt-2 w-full border-0 border-b border-pink/60 bg-transparent px-0 py-2.5 text-sm text-pink placeholder:text-pink/40 focus:border-pink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink"
-              />
-            </div>
+            <PasswordInput
+              id="login-password"
+              label="PASSWORD"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="ENTER PASSWORD"
+            />
 
             <button
               type="submit"

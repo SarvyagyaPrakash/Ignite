@@ -57,6 +57,9 @@ describe("MyBookingsPage", () => {
     renderMyBookings();
 
     expect(await screen.findByText("Upcoming Jazz")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: /download ticket ->/i })
+    ).toHaveLength(2);
     const cancelButtons = screen.getAllByRole("button", { name: /^cancel ->$/i });
     expect(cancelButtons).toHaveLength(2);
 

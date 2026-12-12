@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { registerUser } from "../api/client";
+import PasswordInput from "../components/PasswordInput";
 import { PosterErrorBanner } from "../components/PosterStates";
 
 export default function RegisterPage() {
@@ -97,26 +98,16 @@ export default function RegisterPage() {
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="register-password"
-                className="mono-label block text-xs text-pink"
-              >
-                PASSWORD (8 TO 128 CHARS)
-              </label>
-              <input
-                id="register-password"
-                type="password"
-                required
-                minLength={8}
-                maxLength={128}
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="MINIMUM 8 CHARACTERS"
-                className="mt-2 w-full border-0 border-b border-pink/60 bg-transparent px-0 py-2.5 text-sm text-pink placeholder:text-pink/40 focus:border-pink focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pink"
-              />
-            </div>
+            <PasswordInput
+              id="register-password"
+              label="PASSWORD (8 TO 128 CHARS)"
+              minLength={8}
+              maxLength={128}
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="MINIMUM 8 CHARACTERS"
+            />
 
             <button
               type="submit"
